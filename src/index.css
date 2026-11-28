@@ -308,6 +308,17 @@ html {
   to { opacity: 1; }
 }
 
+/* THE OVERVIEW'S NEWS CRAWL (Nihar, 29 November 2026).
+   Out and back, not round and round: a looping marquee needs the headlines
+   rendered TWICE so there is no gap when it restarts, and the second copy has
+   to be hidden from screen readers. Travelling to the end and easing back
+   needs one copy, so every headline is in the page exactly once. The distance
+   is measured in the component and handed here. */
+@keyframes mg-news-crawl {
+  from { transform: translateX(0); }
+  to   { transform: translateX(var(--mg-news-travel, 0)); }
+}
+
 @keyframes marquee {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }

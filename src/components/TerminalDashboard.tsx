@@ -33,7 +33,6 @@ import {
   EYEBROW,
   LABEL,
   BODY,
-  useMarquee,
 } from './instrument';
 import { HowCalculated } from './howCalculated';
 import { QualitativeAdjustments } from './qualitative';
@@ -353,13 +352,9 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
     };
   }, [nerdView]);
 
-  // Live news headlines, fetched from our own /api/news proxy.
-  // Starts empty; if the fetch fails or returns nothing, the ticker falls back
-  // to whatever placeholder text lives in the company data file.
-  const [liveNews, setLiveNews] = useState<NewsItem[]>([]);
-  // Whether the news request is still in flight, so the ticker can say so
-  // instead of sitting blank.
-  const [newsLoading, setNewsLoading] = useState(true);
+  // THE NEWS STATE WENT WITH THE TICKER (29 November 2026). The headlines
+  // are fetched by the Overview now, in `useCompanyNews`, which is the
+  // screen that shows them.
 
   // Live quote for the company on screen. Curated data files carry the price as
   // at the date the model was built, which goes stale; the header should always
@@ -456,37 +451,10 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
   }, []);
   const displayChangePct = liveQuote?.changePct ?? company.priceChangePct;
 
-  useEffect(() => {
-    let cancelled = false;
-    setLiveNews([]);
-    setNewsLoading(true);
 
-    fetch(
-      `/api/news?ticker=${encodeURIComponent(company.ticker)}` +
-        `&name=${encodeURIComponent(company.name || '')}`
-    )
-      .then((res) => res.json())
-      .then((data) => {
-        if (!cancelled && Array.isArray(data.items) && data.items.length > 0) {
-          setLiveNews(data.items);
-        }
-      })
-      .catch(() => {
-        // Silent — the ticker will say there is nothing rather than sit blank.
-      })
-      .finally(() => {
-        if (!cancelled) setNewsLoading(false);
-      });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [company.ticker]);
-
-  const newsToShow = liveNews.length > 0 ? liveNews : company.recentNews;
   // The ticker measures itself: it only scrolls when the headlines are wider
   // than the window they sit in (`KI-25`).
-  const marquee = useMarquee();
 
   // Drivers State (initialized per company)
   const [drivers, setDrivers] = useState<ValuationDrivers>(company.defaultDrivers);
@@ -1780,82 +1748,14 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
       </div>
 
       {/* Live News Ticker Marquee */}
-      {/* THE HEADLINES STOPPED BEING A TICKER (2026-11-22).
-          VISUAL_SYSTEM 1 puts "live tickers" on its Avoid list by name, next
-          to red/green flashing prices and a clock: they are the furniture of a
-          trading app, and this is meant to read as a private bank's annual
-          report. The NEWS they carry is worth keeping and nothing about it
-          changes -- the same headlines, the same sources, the same links. What
-          goes is the behaviour: no crawl, no pulsing dot, no shouted label.
-          A reader who wants a headline can now read it standing still, and
-          scroll the row by hand if there are more than fit. */}
-      <div className="hairline-border border bg-[#0B0B0D] py-3 px-4 mb-8 relative flex items-center">
-      <div className="font-figure text-[13px] text-quiet shrink-0 border-r hairline-border-r pr-4 mr-4 flex items-center gap-2">
-          <Activity className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Recent headlines</span>
-        </div>
-        {/* THE TICKER ONLY TICKS WHEN IT HAS SOMEWHERE TO GO (`KI-25`).
+      {/* THE NEWS IS ON THE OVERVIEW NOW (Nihar, 29 November 2026).
+          This screen carries none at all. Its subject is one company's
+          worth, worked out line by line, and headlines crawling across
+          that while a reader follows an argument is the distraction the
+          Avoid list was written about. The same headlines, sources and
+          links are on the Overview, where "what has just happened"
+          belongs. */}
 
-            The strip used to be animated unconditionally from translateX(0) to
-            translateX(-100%). That is a ticker when the headlines are wider
-            than the window and a fault when they are not: the text fits, needs
-            no scrolling, and is dragged off the left edge anyway until nothing
-            is left. Measured at 1440px, the strip was 730px inside a 1117px
-            window — 387px to spare — and still travelled to -730px.
-
-            So the strip is measured against its window and the animation is
-            only applied when the first copy is wider. When it does run, the
-            content is DUPLICATED and the translation is -50%: two identical
-            copies moved by exactly one copy's width loop seamlessly, which
-            also removes the blank gap the -100% version left before restarting.
-            The duplicate is aria-hidden, so a screen reader hears the
-            headlines once. */}
-        <div ref={marquee.window} className="relative w-full min-w-0 overflow-x-auto [scrollbar-width:none]">
-          {newsToShow.length === 0 ? (
-            <span className="font-sans text-[13px] leading-snug text-[#8A8A8F]">
-              {newsLoading ? 'Loading the news…' : 'No recent headlines found for this company.'}
-            </span>
-          ) : (
-          <div
-            data-ticker-strip
-            data-scrolling="false"
-            className="inline-flex"
-          >
-          <div ref={marquee.content} className="mg-marquee-copy flex gap-12 font-figure text-xs text-[#A1A1AA]">
-            {newsToShow.map((news) =>
-              news.url ? (
-                <a
-                  key={news.id}
-                  href={news.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 hover:opacity-80 transition-opacity"
-                >
-                  <span className="text-[#8B1E1E] font-semibold tracking-wider">[{news.time}]</span>
-                  <span className="text-[#F2F0EA] font-medium tracking-wide">{news.headline}</span>
-                  <span className="text-quiet text-[13px]">({news.source})</span>
-                </a>
-              ) : (
-                <span key={news.id} className="inline-flex items-center gap-2">
-                  <span className="text-[#8B1E1E] font-semibold tracking-wider">[{news.time}]</span>
-                  <span className="text-[#F2F0EA] font-medium tracking-wide">{news.headline}</span>
-                  <span className="text-quiet text-[13px]">({news.source})</span>
-                </span>
-              )
-            )}
-          </div>
-          {/* THE SECOND COPY IS GONE WITH THE CRAWL. It existed only so a
-              looping marquee had no blank gap before restarting; with nothing
-              moving there is nothing to loop, and a screen reader is no longer
-              offered a duplicate it has to be told to ignore. */}
-          </div>
-          )}
-        </div>
-      </div>
-
-      {/* Ratios come BEFORE the charts. A reader who has just been given a
-          value asks what kind of business produced it, and the ratios answer
-          that in words. The charts answer questions they have not asked yet. */}
       <div id="ratios" className="scroll-mt-24 mb-10">
         <RatioBand
           reported={ratioData.reported as any}

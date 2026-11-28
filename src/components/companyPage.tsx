@@ -20,6 +20,8 @@
 // tab, where the valuation it refuses would have been.
 
 import React, { useMemo, useRef } from 'react';
+import { NewsTicker } from './newsTicker';
+import { useCompanyNews } from './useCompanyNews';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { COMPANY_TABS, type CompanyTab } from '../data/companyRoute';
 import { overviewStats, formatStat, filingLabel } from '../data/companyOverview';
@@ -91,6 +93,9 @@ export const CompanyPage: React.FC<Props> = ({
   const active: CompanyTab = COMPANY_TABS.find((t) => t.slug === tab) ?? COMPANY_TABS[0];
   const overview = useMemo(() => (payload ? overviewStats(payload) : null), [payload]);
   const name = payload?.name || ticker;
+  /* THE HEADLINES. Fetched here rather than inside the ticker so the
+     request belongs to the page that shows it and is made once. */
+  const news = useCompanyNews(ticker, name, (payload as any)?.recentNews ?? []);
   const exchange = payload?.listing?.exchangeName || payload?.listing?.exchange || payload?.quote?.exchange || '';
   const sector = payload?.profile?.sector || payload?.sector || payload?.sicDescription || '';
   const stamp = headerStamp(payload, overview?.filing ?? null);
@@ -221,6 +226,12 @@ export const CompanyPage: React.FC<Props> = ({
 
           {!loading && !error && payload && active.slug === 'overview' && overview && (
             <div className="space-y-8">
+              {/* THE HEADLINES SIT ABOVE THE FIGURES, not below them (Nihar,
+                  29 November 2026). The Overview answers "what is this
+                  company"; what has just happened to it belongs with that
+                  question, before the ratios rather than after. It is one
+                  row, so it adds a line to the page rather than a block. */}
+              <NewsTicker items={news.items} loading={news.loading} />
               {/* ---- the figures ---------------------------------------- */}
               <section aria-label="Summary figures">
                 <div className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4 border border-line">

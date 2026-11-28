@@ -20,6 +20,38 @@ Marginalia · site-wide visual layer · v1.0 · 29 October 2026 · sits beneath 
 4. Motion exists only to explain a state change, never lasts longer than 280ms on an interaction, and never touches a number once it is on screen.
 5. Spectacle and depth are rationed to the landing hero, so product screens feel like a calm, dense instrument and never like a trading or crypto app.
 Avoid: neon or glow; red/green flashing prices; live tickers; mesh or animated gradients; glassmorphism cards; rounded cards and pills; emoji; stock photos; 3D on data screens; more than one primary button per screen; uppercase tracked labels; cool greys; a third typeface; count-up on product screens; any element that exists only to look busy.
+
+**THE ONE NAMED EXCEPTION TO "live tickers" — the company Overview's
+headlines.** Nihar's decision, 29 November 2026.
+
+The Overview carries a slow news crawl: the same headlines, sources and links
+that used to run across the valuation screen. **The valuation screen now
+carries no news at all** — its subject is one company's worth, argued line by
+line, and headlines moving across that while a reader follows the argument is
+exactly the distraction this Avoid line was written about. "What has just
+happened to this company" belongs with "what is this company", which is the
+Overview's own question.
+
+The exception is the Overview and nothing else. It is allowed by name in
+`verify:case`, which fails if a ticker appears on any other screen, so it
+cannot spread by being copied.
+
+What "calm" obliges it to do, each of which is checked:
+
+- **It only moves when it has to.** A strip of headlines that fits the width
+  it is given does not crawl at all.
+- **It stops when a reader is reading it**: on hover, and on keyboard focus
+  reaching any headline — the half that is usually forgotten, and the half a
+  keyboard reader depends on.
+- **It has a visible Pause button.** Hover is not a mechanism on a touch
+  screen, and WCAG 2.2.2 asks for one for anything that moves for more than
+  five seconds.
+- **Reduced motion gets a still list**, not a paused crawl: every headline
+  wrapped and readable at once.
+- **There is no second copy.** The usual seamless-loop trick renders the
+  headlines twice and hides one from screen readers; this travels out and
+  eases back on a single copy, so every headline is in the page exactly once.
+
 2. Surfaces and depth
 Elevation is tonal: lighter means higher on dark, and on light the raised surface is the lighter one. Each step is small (about 1.09:1), so every raised surface also carries a 1px hairline.
 Token

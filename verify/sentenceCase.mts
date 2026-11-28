@@ -175,6 +175,24 @@ for (const width of [1440, 390]) {
   await ctx.route('**/api/company*', (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(paperPayload()) })
   );
+  // HEADLINES, SO THE TICKER IS ACTUALLY EXERCISED. Served long enough to
+  // overflow the row at both widths, because a strip that fits does not move
+  // and a check that never sees it move never checks the pause control.
+  await ctx.route('**/api/news*', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: Array.from({ length: 8 }, (_, i) => ({
+          id: i,
+          time: `0${(i % 9) + 1}:15`,
+          headline: `Fenwick Paper Mills reports a result the market had not expected, number ${i + 1}`,
+          source: 'Reuters',
+          url: 'https://example.invalid/story',
+        })),
+      }),
+    })
+  );
   await ctx.route('**/api/marketIndex*', (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(paperIndexSeries()) })
   );
@@ -218,6 +236,46 @@ for (const width of [1440, 390]) {
       })()`);
       if (unnamed.length) {
         fail(`${width}, ${name}: ${unnamed.length} field(s) with no name a screen reader can read — ${unnamed.slice(0, 3).map((t) => `"${t}"`).join(', ')}`);
+      }
+
+      // ---- A TICKER BELONGS ON THE OVERVIEW AND NOWHERE ELSE ---------
+      //
+      // VISUAL_SYSTEM 1 puts "live tickers" on its Avoid list, and the
+      // Overview's headlines are the ONE NAMED EXCEPTION, recorded there and
+      // dated (Nihar, 29 November 2026). The valuation screen used to carry
+      // this and now carries no news at all.
+      //
+      // Allowed BY SCREEN, not by looking for a particular class name, so the
+      // exception cannot spread by being copied onto another page.
+      const ticker: any = await page.evaluate(`(() => {
+        const el = document.querySelector('[data-news-ticker]');
+        if (!el) return null;
+        const strip = el.querySelector('[data-news-strip]');
+        return {
+          state: el.getAttribute('data-news-ticker'),
+          pause: !!el.querySelector('[data-news-pause]'),
+          copies: el.querySelectorAll('[data-news-strip]').length,
+          hidden: el.querySelectorAll('[aria-hidden="true"]').length,
+          headlines: strip ? strip.children.length : 0,
+        };
+      })()`);
+      if (name === 'the company overview') {
+        if (!ticker) {
+          fail(`${width}, ${name}: the headlines are not here, and this is the one screen they belong on`);
+        } else {
+          // ONE COPY ONLY. The seamless-loop trick renders the headlines
+          // twice and hides one from screen readers; a reader using one would
+          // be read every headline a second time.
+          if (ticker.copies > 1) {
+            fail(`${width}, ${name}: the headlines are rendered ${ticker.copies} times — a screen reader reads them twice`);
+          } else if (ticker.state === 'moving' && !ticker.pause) {
+            fail(`${width}, ${name}: the headlines move and there is no visible pause control`);
+          } else {
+            say(`${width}, ${name}: the headlines are here, ${ticker.state}, one copy${ticker.pause ? ', with a pause control' : ''}`);
+          }
+        }
+      } else if (ticker) {
+        fail(`${width}, ${name}: a news ticker is on this screen, and the Overview is the only one allowed to carry it`);
       }
 
       const loud = (await shouted(page, [...ALLOWED, PAPER_TICKER])).filter((t) => t !== PAPER_TICKER);
