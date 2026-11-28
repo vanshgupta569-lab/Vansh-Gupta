@@ -4,12 +4,10 @@ export const FeedbackFormSection: React.FC = () => {
   return (
     <section id="about" className="bg-[#111114] border-t hairline-border-t py-20">
       <div className="max-w-[1440px] mx-auto px-6 lg:px-12">
-        <div className="flex items-center gap-2 mb-8">
-          <span className="w-2 h-2 bg-[#8B1E1E]" />
-          <span className="font-figure text-[11px] text-[#dfbfbc] tracking-[0.2em] uppercase">
-            04 — ABOUT THE ANALYST
-          </span>
-        </div>
+        {/* The same eyebrow, and the number goes with the capitals: the
+            page numbers its sections 01, 09, 10, 11, 04, out of order, which
+            tells a reader nothing they can use. */}
+        <div className="font-figure text-[13px] text-quiet mb-8">About the analyst</div>
 
         {/* Analyst Profile Card */}
         <div className="max-w-3xl mx-auto border hairline-border p-8 sm:p-12 bg-page relative">

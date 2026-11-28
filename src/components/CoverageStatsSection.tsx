@@ -79,12 +79,12 @@ export const CoverageStatsSection: React.FC = () => {
             last item on the VISUAL_SYSTEM Avoid list. */}
 
         <div className="max-w-3xl mb-8">
-          <div className="flex items-center gap-2 mb-2">
-            <MessageSquare className="w-4 h-4 text-[#8B1E1E]" />
-            <span className="font-figure text-[11px] text-[#8B1E1E] tracking-[0.2em] font-semibold uppercase">
-              DIRECT RESEARCH DISPATCH
-            </span>
-          </div>
+          {/* ONE EYEBROW STYLE: 13px, sentence case, muted, no icon and no
+              tracking (LANDING_SPEC checklist 29). "DIRECT RESEARCH DISPATCH"
+              in tracked oxblood capitals beside an icon was three breaches of
+              that one line, and it is the first thing a reader meets in this
+              block. */}
+          <div className="font-figure text-[13px] text-quiet mb-2">Get in touch</div>
           <h3 className="font-display text-2xl sm:text-3xl text-[#F2F0EA] tracking-tight">
             Send Feedback or Model Inquiries
           </h3>
@@ -123,8 +123,9 @@ export const CoverageStatsSection: React.FC = () => {
               name="message"
               required
               rows={3}
+              aria-label="Your message"
               placeholder="Enter your detailed feedback, bug reports, or ticker suggestions here..."
-              className="w-full bg-[#0B0B0D] border hairline-border focus:border-[#8B1E1E] text-[#F2F0EA] font-figure text-xs p-4 outline-none placeholder:text-[#52525B] transition-colors resize-none"
+              className="w-full bg-[#0B0B0D] border hairline-border focus:border-[#8B1E1E] text-[#F2F0EA] font-figure text-xs p-4 outline-none placeholder:text-quiet transition-colors resize-none"
             />
           </div>
 

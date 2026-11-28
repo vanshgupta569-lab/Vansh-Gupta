@@ -127,6 +127,22 @@ async function shouted(page: Page, allowed: string[]) {
 }
 
 const SCREENS: [string, string, (p: Page) => Promise<void>][] = [
+  // THE LANDING PAGE WAS NOT ON THIS LIST, which is how "DIRECT RESEARCH
+  // DISPATCH" and "04 — ABOUT THE ANALYST" survived a review of the landing
+  // page in batch 1 and a sentence-case check written in batch 2: the check
+  // walked four screens and that was not one of them. Scrolled to the foot,
+  // because both of them live in the last 1,600px.
+  ['the landing page', '/', async (p) => {
+    await p.waitForTimeout(1600);
+    await p.evaluate(`(async () => {
+      const step = window.innerHeight * 0.8;
+      for (let y = 0; y < document.body.scrollHeight; y += step) {
+        window.scrollTo(0, y);
+        await new Promise((r) => setTimeout(r, 120));
+      }
+    })()`);
+    await p.waitForTimeout(900);
+  }],
   ['the screener', '/screener', async (p) => { await p.waitForTimeout(2600); }],
   ['the company overview', `/company/${PAPER_TICKER}/overview`, async (p) => { await p.waitForTimeout(3000); }],
   ['the financials tab', `/company/${PAPER_TICKER}/financials`, async (p) => {
@@ -208,6 +224,7 @@ for (const width of [1440, 390]) {
          reporting on the search screen. Each screen names something only it
          carries. */
       const SIGN: Record<string, RegExp> = {
+        'the landing page': /filed numbers/i,
         'the screener': /the universe/i,
         'the company overview': /change on the day/i,
         'the financials tab': /income statement/i,
