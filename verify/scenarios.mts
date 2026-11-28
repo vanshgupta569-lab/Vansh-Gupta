@@ -1597,9 +1597,6 @@ for (const [key, what, sname] of [['da', 'D&A', 'K sweep: switch OFF, depreciati
   console.log('\n=== motion: one set of tokens, and only properties that may move ===');
   const MOTION_RATCHET: Record<string, { all?: number; literal?: number; property?: number }> = {
     'src/components/CoverageStatsSection.tsx': { literal: 2 },
-    'src/components/EtymologySection.tsx': { literal: 22, property: 2 },
-    'src/components/HeroSection.tsx': { all: 1, literal: 19, property: 2 },
-    'src/components/MechanismSection.tsx': { literal: 17 },
     'src/components/MethodologyGrid.tsx': { all: 1, literal: 4 },
     'src/components/TerminalDashboard.tsx': { literal: 9, property: 2 },
     'src/components/figuresEditor.tsx': { literal: 1 },
