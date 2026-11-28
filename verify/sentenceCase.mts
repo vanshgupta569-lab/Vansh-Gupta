@@ -200,6 +200,26 @@ for (const width of [1440, 390]) {
         fail(`${width}, ${name}: the journey did not arrive -- nothing on the page matches ${SIGN[name]}`);
         continue;
       }
+      // EVERY FIELD A READER CAN TYPE IN CARRIES A NAME. A placeholder is
+      // examples, not a name: it is gone the moment they start typing, and a
+      // screen reader announces an unlabelled text field. Three were found
+      // this way on the studio panels -- naming a set of judgements, adding a
+      // company to a peer workbook, and pasting a list of tickers.
+      const unnamed: any[] = await page.evaluate(`(() => {
+        const out = [];
+        for (const el of document.querySelectorAll('input[type="text"], input:not([type]), input[type="search"], textarea')) {
+          const r = el.getBoundingClientRect();
+          if (r.width < 8 || r.height < 8) continue;
+          const byLabel = el.id ? document.querySelector('label[for="' + el.id + '"]') : null;
+          if (byLabel || el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.closest('label')) continue;
+          out.push(el.getAttribute('placeholder') || '(no placeholder)');
+        }
+        return out;
+      })()`);
+      if (unnamed.length) {
+        fail(`${width}, ${name}: ${unnamed.length} field(s) with no name a screen reader can read — ${unnamed.slice(0, 3).map((t) => `"${t}"`).join(', ')}`);
+      }
+
       const loud = (await shouted(page, [...ALLOWED, PAPER_TICKER])).filter((t) => t !== PAPER_TICKER);
       if (loud.length) {
         fail(`${width}, ${name}: ${loud.length} label(s) set in capitals — ${loud.slice(0, 4).map((t) => `"${t}"`).join(', ')}`);
@@ -209,6 +229,85 @@ for (const width of [1440, 390]) {
     }
   } catch (err) {
     fail(`${width}: ${String(err).slice(0, 120)}`);
+  } finally {
+    await ctx.close();
+  }
+}
+
+// ---- AND THE PANELS THAT OPEN FROM THE VALUATION SCREEN ---------------
+//
+// Saved models, the peer workbook and the batch panel do not exist until they
+// are opened, so a check that walks routes never sees them -- which is how
+// three placeholder-only fields lived there: naming a set of judgements,
+// adding a company to a peer workbook, and pasting a list of tickers. A
+// placeholder is EXAMPLES, not a name; it is gone the moment a reader types,
+// and a screen reader announces an unlabelled text field.
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.route('**/api/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await ctx.route('**/api/company*', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(paperPayload()) })
+  );
+  await ctx.route('**/api/marketIndex*', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(paperIndexSeries()) })
+  );
+  const page = await ctx.newPage();
+  try {
+    await page.goto(`${BASE}/company/${PAPER_TICKER}/model`, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(2200);
+    await page.getByRole('button', { name: /^open the figures for/i }).first().click({ timeout: 15_000 }).catch(() => {});
+    await page.waitForTimeout(2800);
+    await page.getByRole('button', { name: /build the model/i }).locator('visible=true').first().click({ timeout: 20_000 }).catch(() => {});
+    await page.waitForTimeout(2200);
+    await page.getByRole('button', { name: /skip and build the model/i }).click({ timeout: 20_000 }).catch(() => {});
+    await page.waitForTimeout(2800);
+
+    const onValuation = /sensitivity/i.test(String(await page.evaluate('document.body.innerText')));
+    if (!onValuation) {
+      fail('the panels: the journey never reached the valuation screen, so none of them was opened');
+    } else {
+      for (const [label, name] of [
+        ['saved models', /saved models/i],
+        ['the peer workbook', /peer workbook/i],
+        ['the batch panel', /model a list/i],
+      ] as [string, RegExp][]) {
+        const opened = await page
+          .getByRole('button', { name })
+          .locator('visible=true')
+          .first()
+          .click({ timeout: 6_000 })
+          .then(() => true)
+          .catch(() => false);
+        if (!opened) {
+          say(`${label}: no way in from the valuation screen, so nothing to check`);
+          continue;
+        }
+        await page.waitForTimeout(1600);
+        const unnamed: any[] = await page.evaluate(`(() => {
+          const out = [];
+          for (const el of document.querySelectorAll('input[type="text"], input:not([type]), input[type="search"], textarea')) {
+            const r = el.getBoundingClientRect();
+            if (r.width < 8 || r.height < 8) continue;
+            const byLabel = el.id ? document.querySelector('label[for="' + el.id + '"]') : null;
+            if (byLabel || el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.closest('label')) continue;
+            out.push(el.getAttribute('placeholder') || '(no placeholder)');
+          }
+          return out;
+        })()`);
+        const loud = (await shouted(page, [...ALLOWED, PAPER_TICKER])).filter((t) => t !== PAPER_TICKER);
+        if (unnamed.length) {
+          fail(`${label}: ${unnamed.length} field(s) with no name a screen reader can read — ${unnamed.slice(0, 3).map((t) => `"${t}"`).join(', ')}`);
+        }
+        if (loud.length) {
+          fail(`${label}: ${loud.length} label(s) set in capitals — ${loud.slice(0, 3).map((t) => `"${t}"`).join(', ')}`);
+        }
+        if (!unnamed.length && !loud.length) say(`${label}: every field named, nothing set in capitals`);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(700);
+      }
+    }
+  } catch (err) {
+    fail(`the panels: ${String(err).slice(0, 120)}`);
   } finally {
     await ctx.close();
   }

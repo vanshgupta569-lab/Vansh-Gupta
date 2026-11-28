@@ -144,6 +144,7 @@ export const BatchPanel: React.FC<{ seedTickers?: string[] }> = ({ seedTickers =
                 addTicker(suggestions[0].ticker);
               }
             }}
+            aria-label="Search a company by name, then press enter to add it"
             placeholder="Search a company by name, then press enter to add it"
             className="flex-1 bg-transparent text-[14px] text-[#F2F0EA] placeholder:text-[#8A8A8F] focus:outline-none"
           />
@@ -195,13 +196,14 @@ export const BatchPanel: React.FC<{ seedTickers?: string[] }> = ({ seedTickers =
       )}
 
       <details className="mb-4">
-        <summary className="font-figure text-[12px] uppercase tracking-widest text-[#8A8A8F] hover:text-[#F2F0EA] cursor-pointer">
+        <summary className="font-figure text-[13px] text-quiet hover:text-ink cursor-pointer">
           Or paste a list of tickers
         </summary>
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
           rows={3}
+          aria-label="Paste a list of tickers, separated by commas"
           placeholder="AAPL, NVDA, MSFT, RELIANCE.NS, HDFCBANK.NS"
           className="w-full mt-3 bg-[#0B0B0D] border border-[#222228] px-4 py-3 font-figure text-[14px] text-[#F2F0EA] placeholder:text-[#8A8A8F] focus:outline-none focus:border-[#8B1E1E]"
         />
