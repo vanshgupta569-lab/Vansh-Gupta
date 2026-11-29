@@ -168,4 +168,8 @@ Five screens reviewed, four changed, one found correct and recorded as such. The
 Four screens, four faults, and three of them were the same bug wearing different clothes: content escaping a box because a flex item defaults to `min-width: auto` (the XBRL concept **15px off the side of a 390px sheet**, the chart's controls **spilling 15px**), and labels written in literal capitals that no `textTransform` check could see (**nine on the screener**, one in the footer of every screen, and the valuation screen's news ticker). The ticker stopped crawling: `VISUAL_SYSTEM` names live tickers on its Avoid list, and the headlines themselves are untouched.
 Three checks added — `verify:evidence`, `verify:case`, and a signature guard that each screen proves it is itself, which immediately caught me registering a Playwright catch-all last and measuring three error screens.
 
+**Batch 5 complete — 29 November 2026** (every state: loading, empty, error, refusal, offline, slow). **The Impeccable review is finished.**
+Five batches, every screen at 1440 and 390. The pattern across all of them: the faults that survived were the ones no check could see — labels written in capitals rather than styled that way, content escaping a box because a flex item will not shrink, a placeholder colour the stylesheet was already correcting, screens that only exist in the built site, and panels that do not exist until opened. Six checks now cover them: `verify:craft`, `verify:case`, `verify:evidence`, `verify:glide`, `verify:countup` and `verify:states`.
+**Every fix was proved by breaking it**, and four checks of my own turned out to be unable to fail and were corrected or removed before shipping.
+
 *(Three lines per batch, written after the push.)*
