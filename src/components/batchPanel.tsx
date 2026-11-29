@@ -146,7 +146,7 @@ export const BatchPanel: React.FC<{ seedTickers?: string[] }> = ({ seedTickers =
             }}
             aria-label="Search a company by name, then press enter to add it"
             placeholder="Search a company by name, then press enter to add it"
-            className="flex-1 bg-transparent text-[14px] text-[#F2F0EA] placeholder:text-[#8A8A8F] focus:outline-none"
+            className="flex-1 bg-transparent text-[14px] text-[#F2F0EA] placeholder:text-quiet focus:outline-none"
           />
           {searching && (
             <span className="font-figure text-[12px] text-[#8A8A8F] shrink-0">searching…</span>
@@ -205,7 +205,7 @@ export const BatchPanel: React.FC<{ seedTickers?: string[] }> = ({ seedTickers =
           rows={3}
           aria-label="Paste a list of tickers, separated by commas"
           placeholder="AAPL, NVDA, MSFT, RELIANCE.NS, HDFCBANK.NS"
-          className="w-full mt-3 bg-[#0B0B0D] border border-[#222228] px-4 py-3 font-figure text-[14px] text-[#F2F0EA] placeholder:text-[#8A8A8F] focus:outline-none focus:border-[#8B1E1E]"
+          className="w-full mt-3 bg-[#0B0B0D] border border-[#222228] px-4 py-3 font-figure text-[14px] text-[#F2F0EA] placeholder:text-quiet focus:outline-none focus:border-[#8B1E1E]"
         />
       </details>
 

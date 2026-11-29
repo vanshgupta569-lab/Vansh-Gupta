@@ -115,6 +115,25 @@ decision, not a tidy-up, so it is here rather than in the code.**
 
 ---
 
+## A claim of mine that was wrong
+
+**"The placeholder read at about 3.2:1" — it did not.** I wrote that in the
+batch 2 commit about the search screen's `#52525B` placeholder, and repeated
+it in batch 4. It is false. `src/index.css:576` remaps
+`.placeholder\:text-\[\#52525B\]::placeholder` to `var(--m-quiet)`, so the
+field rendered the warm quiet token all along. I read the contrast off the
+hex in the source instead of measuring it on the screen.
+
+The source edits still stand — a literal that says one colour while the
+stylesheet renders another is misleading, and the same class of defect as a
+label written in capitals. But **nothing a reader could see was fixed**, and
+the commits that said otherwise were overstating.
+
+Found while trying to prove a check that could not fail: breaking the
+placeholder with `#52525B` and then with `slate-500` changed nothing, because
+the stylesheet makes the fault impossible. That arm was removed rather than
+shipped.
+
 ## Found and not yet done
 
 Carried forward rather than dropped. None is a conflict; each is work.

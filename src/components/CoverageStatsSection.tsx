@@ -102,7 +102,7 @@ export const CoverageStatsSection: React.FC = () => {
                 name="email"
                 required
                 placeholder="Your email address (e.g. analyst@domain.com)"
-                className="w-full bg-[#0B0B0D] border hairline-border focus:border-[#8B1E1E] text-[#F2F0EA] font-figure text-xs pl-12 pr-4 py-3.5 outline-none placeholder:text-[#52525B] transition-colors"
+                className="w-full bg-[#0B0B0D] border hairline-border focus:border-[#8B1E1E] text-[#F2F0EA] font-figure text-xs pl-12 pr-4 py-3.5 outline-none placeholder:text-quiet transition-colors"
               />
             </div>
 

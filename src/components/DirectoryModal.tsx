@@ -216,7 +216,7 @@ export const DirectoryScreen: React.FC<DirectoryScreenProps> = ({
                 if (e.key === 'Escape') setSearchQuery('');
               }}
               placeholder="Apple, Reliance, Nvidia, Tata Motors…"
-              className="w-full font-figure text-[15px] pl-14 pr-4 sm:pr-40 py-5 outline-none border transition-colors focus:border-[#8B1E1E] placeholder:text-[#52525B]"
+              className="w-full font-figure text-[15px] pl-14 pr-4 sm:pr-40 py-5 outline-none border transition-colors focus:border-[#8B1E1E] placeholder:text-quiet"
               style={{ background: '#111114', borderColor: LINE, color: INK }}
               autoFocus
             />

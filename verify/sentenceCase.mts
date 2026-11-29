@@ -255,6 +255,20 @@ for (const width of [1440, 390]) {
         fail(`${width}, ${name}: ${unnamed.length} field(s) with no name a screen reader can read — ${unnamed.slice(0, 3).map((t) => `"${t}"`).join(', ')}`);
       }
 
+      // THERE IS NO PLACEHOLDER-COLOUR ARM HERE, AND THAT IS DELIBERATE.
+      // I wrote one, could not make it fail, and found out why: `index.css`
+      // REMAPS the stray spellings. `.placeholder\:text-\[\#52525B\]::placeholder`
+      // is pointed at `var(--m-quiet)` by the stylesheet, so a field whose
+      // source says the cool grey renders the warm one. Breaking it with
+      // `#52525B` and then with `slate-500` changed nothing a reader or a
+      // check could see.
+      //
+      // So a render-based arm cannot fail, and shipping one would have been
+      // a check that guards nothing. The real exposure is a hex the remap
+      // block does NOT list -- that one renders as written -- and catching
+      // it is a source question, not a screen question. Logged rather than
+      // half-built here.
+
       // ---- A TICKER BELONGS ON THE OVERVIEW AND NOWHERE ELSE ---------
       //
       // VISUAL_SYSTEM 1 puts "live tickers" on its Avoid list, and the

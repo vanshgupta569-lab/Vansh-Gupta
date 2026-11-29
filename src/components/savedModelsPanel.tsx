@@ -161,7 +161,7 @@ export const SavedModelsPanel: React.FC<Props> = ({
             onChange={(e) => setName(e.target.value)}
             aria-label="Name this set of judgements"
             placeholder="Name this set of judgements"
-            className="flex-1 min-w-[220px] bg-[#111114] border border-[#222228] px-3 py-2 text-[14px] text-[#F2F0EA] placeholder:text-[#8A8A8F] focus:outline-none focus:border-[#8B1E1E]"
+            className="flex-1 min-w-[220px] bg-[#111114] border border-[#222228] px-3 py-2 text-[14px] text-[#F2F0EA] placeholder:text-quiet focus:outline-none focus:border-[#8B1E1E]"
           />
           <button
             type="button"
