@@ -339,7 +339,12 @@ export const BuildPipeline: React.FC<{
 
         {/* THE CARD AREA IS A FIXED HEIGHT, so nothing moves when the
             correction arrives (§5.1: 232px, 264px on a phone). */}
-        <div data-build-card-area className="mt-5 h-[264px] sm:h-[232px] overflow-hidden" aria-live="off">
+        {/* A FLOOR, NOT A FIXED HEIGHT. At 264px the card reserved room for
+            type three steps larger than it now uses, so roughly 120px of it
+            was empty and the thing read as unfinished. A minimum rather than
+            a height still stops the modal jumping when the correction
+            appears, which is what the fixed height was really for. */}
+        <div data-build-card-area className="mt-5 min-h-[164px] sm:min-h-[148px] overflow-hidden" aria-live="off">
           {failure && (
             /* THE ERROR REPLACES THE CARD (§5.4), in the same fixed area. */
             <div data-build-error role="alert">
@@ -379,15 +384,24 @@ export const BuildPipeline: React.FC<{
               {/* "Common myth", never "this company": a card is general
                   education, not a finding about whoever is being looked at
                   (standing decision 6). */}
+              {/* THE HIERARCHY WAS INVERTED AGAINST THE READING ORDER
+                  (Nihar, 29 November 2026). The myth is what a reader meets
+                  first and it was set like a heading -- serif, semibold, in
+                  quotation marks -- but at 20px in MUTED grey, while the
+                  correction under it was 36px in ink. So the eye landed on
+                  the answer and had to travel back up to find the question.
+                  That is the "small heading, big text" of the report.
+                  The belief is now plainly a quoted belief: body face, 15px,
+                  read colour. The correction is the statement: 24px, ink. */}
               <div className="text-[13px] text-quiet mb-2">Common myth</div>
-              <p data-myth className="font-display text-[20px] font-semibold leading-[1.2]" style={{ color: 'var(--m-muted)' }}>
+              <p data-myth className="text-[15px] leading-[1.5] text-read">
                 &ldquo;{card.myth}&rdquo;
               </p>
               {!beliefOnly && (
                 <p
                   data-fact
-                  className="mt-4 font-display font-semibold leading-[1.08] text-ink"
-                  style={{ fontSize: 'var(--m-size-title)', animation: 'm-fade-in var(--m-dur-base) var(--m-ease-enter)' }}
+                  className="mt-3 font-display font-semibold leading-[1.18] text-ink"
+                  style={{ fontSize: 'var(--m-size-tile)', animation: 'm-fade-in var(--m-dur-base) var(--m-ease-enter)' }}
                 >
                   {card.fact}
                   <Hint label="Why that is so">
@@ -406,7 +420,11 @@ export const BuildPipeline: React.FC<{
 
         <div className="mt-6 border-t border-line pt-4 flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between">
           <div className="text-[13px] text-quiet leading-relaxed">
-            {failure ? 'Nothing was built, and nothing was saved.' : slow ? 'Taking longer than usual.' : 'Reading the filings, running the same engine used for every company'}
+            {/* THE STAGE IS NAMED ONCE, three lines above this. Repeating
+                "Reading the filings" here said the same thing twice and left
+                the reassurance -- that this is the same engine every company
+                gets -- competing with it. */}
+            {failure ? 'Nothing was built, and nothing was saved.' : slow ? 'Taking longer than usual.' : 'The same engine used for every company'}
           </div>
           {onCancel && !failure && (
             <button
