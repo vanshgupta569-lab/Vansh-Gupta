@@ -30,7 +30,29 @@ mistakes and would never be fixed:
   anything else `KI-1`. The order of the table still says which matters most,
   but nothing outside this file should refer to an entry by its position.
 - Taken so far: `KI-1` to `KI-43`. **Next free: `KI-44`.** Retired, meaning
-  fixed and never to be reused: `KI-43` (the dashboard check opened the curated
+  fixed and never to be reused: `KI-42` (`npm run verify:dashboard` would not run
+  to the end on this machine, stopping on a timeout at a different place each
+  time, and the failures landed on the figures screen. Blamed on a memory leak
+  for three weeks and measured on 2026-12-05 to be nothing of the kind: node
+  went 339MB to 894MB and back DOWN to 667MB, Chrome sat flat at about 1,720MB,
+  free memory recovered to 2,562MB. The cause was `checkHeaderOneLine` restoring
+  the scroll position on its last line and returning with no wait, so the next
+  statement clicked a header button still sliding through the 80px condense
+  transition; a fixed element cannot be scrolled into view, so the click never
+  settled and timed out 30 seconds later. It landed on the figures screen
+  because that click is the one that OPENS the figures screen. Reproduced at
+  100px and 400px of restored scroll, where the click never lands, against 0px
+  and 60px below the threshold and a settled 1500px and 4000px, where it lands
+  in 78-516ms. Fixed 2026-12-05 by `settleHeader`, which waits on every
+  transform inside the header being unchanged across two polls, and by taking
+  the visible copy of the header controls rather than the first in the document.
+  Three consecutive runs at zero followed, 292 reported lines and 39 sections
+  each, which is what this entry had needed since 2026-11-13. It had been hiding
+  four arms that were testing parts of the site Nihar had changed - the news
+  ticker, the company count, the exchange names and the loading card - all
+  re-aimed in the same commit, two of them made stronger, and one real omission
+  on the page: the coverage count printed no date although the day its SEC
+  archive was read was committed beside the figure), `KI-43` (the dashboard check opened the curated
   Apple model by searching and pressing "Skip and build the model", which only
   worked while a chosen company opened the questions screen. Since `9bd0a76`
   every route opens the company page, which needs a payload, and the check
@@ -52,7 +74,8 @@ mistakes and would never be fixed:
   consecutive clean runs Nihar asked for were NOT obtained: the second stalled
   on the figures screen with four arms reporting "not on the page" and a 90s
   timeout, and the third never started because the harness stopped the task
-  for critically low memory. That is `KI-42`, which stays open, and not this.
+  for critically low memory. That was `KI-42`, not this, and it was found and
+  fixed on 2026-12-05: the three clean runs were obtained then.
   **Re-aiming it exposed three faults the single-company route had hidden** —
   a spread assertion that divided by the perpetuity value whatever the pair
   was, and so measured a different quantity from the page unless the perpetuity
@@ -287,103 +310,17 @@ commit were measured on the payload set of that date and say so.
 
 ## Defects, by valuation impact
 
-**One is open, as of 2026-11-13**, and it moves no valuation: `KI-42` is the
-browser check not finishing. It is not a figure a reader could quote.
-`KI-31` to `KI-39` were all fixed within eight days of each other, and the ID
-ledger above says what each retired number was.
+**Nothing is open, as of 2026-12-05.** `KI-42`, the browser check that would
+not finish, was the last one standing; its cause was measured rather than
+guessed and the three consecutive clean runs it had always needed were
+obtained. `KI-31` to `KI-39` were all fixed within eight days of each other,
+and the ID ledger above says what each retired number was.
 
 **What the list being short does not mean.** It is not a claim that the model is
 right about everything, only that **nothing else is known to be wrong and left
 standing**. What the sources do not publish is in `DATA_CONSTRAINTS.md`; what
 the engine does on purpose is in `METHODOLOGY.md`. The next defect found goes
-here as `KI-39`.
-
-### `KI-42` The browser check does not finish on this machine
-
-**Where:** `verify/dashboard.mts`, against the app as merged from the cloud runs.
-
-**What is wrong.** `npm run verify:dashboard` does not run to the end. It stops
-at a different place each time, always on a timeout.
-
-**ONE CAUSE WAS FOUND AND FIXED ON 2026-11-11**, and it was a real defect of the
-site rather than of the check. `CountUp` on the landing page read
-`useConstrained() !== null || useReducedMotion()`, and `||` short-circuits: on a
-wide screen the right-hand hook runs and the component uses two hooks; at phone
-width it never runs and the component uses one. React tracks hooks by call
-order, so the count changing between renders desynchronised its internal list
-and **the whole landing page rendered nothing** — zero pieces of text. It needed
-the TRANSITION between widths, which no single-width check performs; the
-dashboard resizes to 390 to read contrast, so it met the bug and then failed
-wherever the run happened to be. Measured: 20 narrowings, 20 blank pages. Both
-hooks are called before their answers are combined now, and `verify:phone`
-reproduces the transition in seconds — 7 faults with the conditional hook put
-back.
-
-**What is still wrong.** With that fixed the run gets further and the failures
-stop moving randomly, but it still does not finish. Five runs on 2026-11-11:
-
-| Run | Stopped at |
-|---|---|
-| 1 | nothing — 0 problems |
-| 2 | the landing page at 390 held 0 pieces of text (the hooks bug) |
-| 3 | a `waitFor` timeout |
-| 4, 5 | the webfont count read 2, then the execution context was destroyed |
-| 6 | the figures screen was not reached — the Reported figures table and the EBITDA bridge both absent |
-
-The webfont count of 2 did not recur on the sixth run, and the check now names
-the requests it saw: two for ONE url is a page loaded twice, which is what that
-was.
-
-**Four more runs on 2026-11-13**, after `KI-43` re-aimed the Apple arm through
-the company page. The suite is doing more than it was — two companies now come
-through the figures screen rather than one — and the pattern is unchanged:
-
-| Run | Stopped at |
-|---|---|
-| 1 | 3 problems, all of them real and all now fixed (`KI-43`) |
-| 2 | nothing — **0 problems**, 25 screens, 3,882 pieces of type |
-| 3 | the figures screen again: the rebuilt value, the way back, the drag and the EBITDA bridge all reported "not on the page", then a 90s timeout waiting for "Build the model" |
-| 4 | never started — the harness stopped the task because the machine was critically low on memory |
-
-**The evidence says the machine, not the site.** Run 3's four faults are all
-absences followed by a timeout, which is a screen that never rendered rather
-than a screen that rendered wrongly, and run 2 passed every one of those arms
-on a tree identical to the one run 3 failed on. The harness then killed run 4
-outright for memory pressure while the session was idle, which is the clearest
-statement yet of what this machine has spare. **The three consecutive clean runs
-Nihar asked for on 2026-11-13 were therefore not obtained**, and that is this
-entry rather than `KI-43`.
-
-What is still not known is why memory pressure lands on the FIGURES SCREEN
-every time rather than anywhere else. Until that is understood this stays open,
-because "it is the machine" is a diagnosis that would cover a real leak just as
-comfortably.
-
-**What is NOT known** is whether the rest is the app or this machine, and this
-entry says so rather than guessing. Each journey the check walks has been walked
-BY HAND, with a screenshot at every step, and each completes every time: the
-curated company reaches its valuation and the fetched one reaches the questions.
-What distinguishes the full run is length — one browser, dozens of navigations,
-ten minutes. Against the machine: it suspended network IO (`ERR_NETWORK_IO_SUSPENDED`)
-during one run, and background tasks have twice been killed for low memory on
-the same day. A WebGL context leak was tested and ruled out: 24 visits, one
-canvas and one live context every time.
-
-**What it does not affect.** Nothing the engine computes. Every other check is
-at zero: `verify`, `verify:workbook`, `verify:routes`, `verify:search`,
-`verify:chart`, `verify:phone`, and the sweep.
-
-**The fix** is a session with the run instrumented rather than watched: record
-the browser's memory and the page's own state at each screen, and find whether
-the failures track a resource climbing. A check that cannot be trusted to finish
-is worth as much time as a defect in the site, because it is the thing that
-finds the defects.
-
-**What the list being short does not mean.** It is not a claim that the model is
-right about everything, only that **nothing else is known to be wrong and left
-standing**. What the sources do not publish is in `DATA_CONSTRAINTS.md`; what
-the engine does on purpose is in `METHODOLOGY.md`. The next defect found goes
-here as `KI-39`.
+here as `KI-44`.
 
 ## A defect found and fixed on 29 October 2026, with no number
 

@@ -137,6 +137,13 @@ nowhere better to put them and each is cheap:
   absent, never computed; no banned word from either list (the screener's and
   LANDING §2.3's); the company-count label follows LANDING §2.3 on eight cases.
   `verify:dashboard` then reads the rendered landing page against it.
+  The count itself is the size of the universe the engine can value, not the
+  size of the mocked screener table: `verify:dashboard` re-derives it from
+  `baseRates.json` and `instantListings` by the stated rule — filers plus
+  non-US listings, rounded DOWN to the hundred, capped at "9,999+" — so it is
+  not `coverageCountLabel` compared against itself, and it checks that the tile
+  says what day the archive behind it was read. The exchange NAMES have sat
+  behind a "Which ones?" control since 16 November 2026, so the check opens it.
 - **the landing page budgets** (build step 8, job 8.7; `npm run build && npm
   run verify:landing`, its own command because it needs the build and
   Lighthouse). The bundle: three.js in a chunk of its own, not loaded by
@@ -293,7 +300,24 @@ window, and the document itself does not scroll sideways.
 
 **And the way back to the figures is there, in those words.** "Check the
 figures" with nothing yet corrected or moved, which is the state a reader
-looking at a valuation that seems wrong is in.
+looking at a valuation that seems wrong is in. It is the VISIBLE copy that is
+taken, not the first in the document: there are two sets of header controls, the
+full header’s and the condensed bar’s, and the one that has slid off the top of
+the screen cannot be clicked at all.
+
+**This arm puts the scroll position back when it is done, and then waits for the
+header to stop moving** (`settleHeader`). That wait is `KI-42`. Past 80px of
+scroll the full header slides up 64px and a 48px bar slides down, both on a
+transform transition, and a `position: fixed` element cannot be brought into
+view by scrolling the page — so a click aimed at a header button while that
+transition runs can never settle. Playwright reports "element is not stable",
+scrolls, retries, and times out 30 seconds later. Because the click in question
+is the one that OPENS the figures screen, the failure surfaced hundreds of lines
+away as four arms reporting the figures screen absent, and was blamed on a
+memory leak for three weeks. Measured: the click never lands from 100px or 400px
+of restored scroll, and lands in 78–516ms from 0px, 60px, 1500px and 4000px. The
+wait is on the thing itself — every transform inside the header unchanged across
+two polls — not on a guessed number of milliseconds.
 
 Proved by breaking, two ways: the bar's gap widened to 200px, which is the shape
 of every header that has ever broken — it does not wrap, it overflows (**436px
@@ -1425,8 +1449,11 @@ time from 0 to 90 seconds in 50ms steps (no modal inside the first second;
 the modal at 1,000ms; the correction no later than belief + 2,200ms and up at
 least 1,200ms; no build held more than 1,200ms past finishing); a build
 answered at once never opening the modal; a held build reading "Step 1 of 2"
-with the fill at 0, no percentage, no counting seconds, a fixed 232px card
-area, "Taking longer than usual." by 15 seconds; Esc closing it with focus
+with the fill at 0, no percentage, no counting seconds, a card area that
+reserves 148px and is read AGAIN after a rotation so it cannot jump (it was a
+fixed 232px until the cards were reformatted on 4 December 2026, and the magic
+number is what the arm was really guarding against),
+"Taking longer than usual." by 15 seconds; Esc closing it with focus
 back on the field and the late answer ignored, and Esc at 300ms cancelling.
 
 **A seventeenth is the company header and tab row** (job 9.9,

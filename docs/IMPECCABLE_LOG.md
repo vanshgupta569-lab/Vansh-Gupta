@@ -140,6 +140,13 @@ shipped.
 
 Carried forward rather than dropped. None is a conflict; each is work.
 
+**Five of these are waiting on a decision rather than on work**, and they are
+written out for a non-technical reader in `docs/FIVE_DECISIONS.md` — what each
+one is, what Nihar would see, the options and a recommendation: the day’s
+price-change pill, the "Ways in" planned tags, the second phone poster (#1
+below), the twelve inert type ladders (#2 below) and four non-palette hex
+surfaces.
+
 | # | Screen | Finding | Measured |
 |---|---|---|---|
 | 1 | Landing | **A second hero poster for phones.** `LANDING_SPEC §4` specifies two — WebP 1680×405 ≤60KB desktop, 684×165 ≤20KB at ≤640px — and one exists. The interim is `object-contain` at phone widths, which shows the whole word small rather than a fragment large. The real fix is the second asset. | At 390 under `object-cover` the poster kept **29% of its width**: the name read "rgina". `verify:craft` reports the percentage. |
@@ -150,7 +157,7 @@ Carried forward rather than dropped. None is a conflict; each is work.
 | 6 | Landing | **The motion pause control is 24×24 on touch too.** The spec's own decision line says 24×24, and 44×44 on touch. | `landingPage.tsx:624`, `h-6 w-6`, no `pointer-coarse` variant. |
 | 7 | Landing | **Motion rules.** The margin connector animates `top` with `transition: all duration-500`; `CountUp` runs 1,900ms against a 600ms token; the hero primary holds navigation 1,150ms with no busy state, against a 280ms interaction budget. | `landingPage.tsx:1023`, `:240`, `:456`. |
 | 8 | Landing | **Three eyebrow styles, four numbering schemes, no "09".** `LANDING_SPEC` checklist 29 asks for one eyebrow style everywhere. | 3 styles, 4 schemes. |
-| 9 | Landing | **26 exchange names as a comma run.** The hardest possible form for the scan a reader actually makes ("is mine here?"). | 26 items, one run-on. |
+| ~~9~~ | Landing | **DONE (Nihar, 16 Nov).** The names sit behind a "Which ones?" control, for the reader who actually wants to scan for their own; the tile keeps a number, a short label and one line. `verify:dashboard` opens the control and checks the names are all there, so the exception cannot quietly empty. | 26 items in a run-on, now 0 at rest; 4 named behind the control in the check’s fixture. |
 | 10 | Docs | **`PRODUCT.md` is stale.** Its Operating Context still says "every route into a company passes through the qualitative questions first", which item 1 ended on 12 November. Not repaired here: the skill's rule is that drift is reported, not fixed as a side effect of a design task. | 1 sentence. |
 | 11 | Docs | **`DESIGN.md` states something that was false.** "There are no shadows in this system. Not one `box-shadow` is declared anywhere in the build" — there were four. True again as of this commit, and `verify:craft` now keeps it true. | 4 shadows, now 0. |
 

@@ -495,7 +495,13 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
           /* WHAT WAS COUNTED, IN ONE LINE. Not "listings in this build",
              which was the size of the search index rather than the size of
              the universe. */
-          source: `${covered.secFilers.toLocaleString('en-GB')} SEC filers reporting annual revenue, plus ${covered.nonUsListings} listed elsewhere`,
+          /* AND WHEN, because a count with no date is not auditable. The SEC
+             archive behind it was read on a particular day and
+             `coverageCount()` already carries that date; it was being dropped
+             on the floor. Still one line, as the band's format requires. */
+          source:
+            `${covered.secFilers.toLocaleString('en-GB')} SEC filers reporting annual revenue, plus ${covered.nonUsListings} listed elsewhere` +
+            (asAt(covered.builtAt) ? `, as at ${asAt(covered.builtAt)}` : ''),
         }]
       : []),
     {

@@ -277,29 +277,26 @@ html {
   scroll-padding-bottom: calc(var(--bottom-bar-inset, 0px) + 16px);
 }
 
-/* Marquee animation */
-/* THE TICKER, AND THE TWO THINGS THAT WERE WRONG WITH IT (`KI-25`).
+/* THE LESSON THE OLD TICKER LEFT (`KI-25`).
 
-   It used to start fully off the right edge, so even once the headlines had
-   arrived the box sat empty while they travelled into view. Starting at zero
-   fixed that and means the first headline is readable immediately.
+   The strip was animated unconditionally. Translating it is a ticker when the
+   headlines are wider than the window and a fault when they are not: measured
+   at 1440px the strip was 730px inside a 1117px window and was still dragged
+   to -730px, so a screenshot taken mid-cycle read "oading..." where it should
+   have read "[Loading...]".
 
-   What that fix did not add is the condition that the strip should only move
-   when it has somewhere to go. Translating to -100% unconditionally is a
-   ticker when the headlines are wider than the window and a fault when they
-   are not: measured at 1440px the strip was 730px inside a 1117px window and
-   was still dragged to -730px, taking a screenshot mid-cycle that read
-   "oading..." where it should have read "[Loading...]".
+   So a strip moves only when it has somewhere to go. That rule now lives in
+   `newsTicker.tsx`, which measures the travel and reports `still` or `moving`,
+   and `verify/dashboard.mts` drives both branches and measures the position
+   three times rather than believing the attribute.
 
-   So the strip is measured (`useMarquee` in instrument.tsx) and this class is
-   only applied when the first copy is wider than its window. The content is
-   then duplicated and the translation is -50%: two identical copies moved by
-   exactly one copy's width loop with no seam, which also removes the blank
-   period the -100% version left before restarting.
+   THE MECHANICS THIS COMMENT USED TO DESCRIBE ARE GONE. The old strip was
+   duplicated and translated -50% so the loop had no seam; Nihar ruled that out
+   on 29 November 2026 because a screen reader reads every headline a second
+   time. The keyframes below travel out and back over ONE copy. The old
+   `@keyframes marquee`, the `.mg-marquee*` classes and the `useMarquee` hook
+   that measured them were deleted on 5 December 2026, unused by anything. */
 
-   The gap between the copies lives INSIDE each copy, as padding, rather than
-   as a gap on the strip. With a gap on the strip the half-way point is one
-   copy plus half a gap, and the loop drifts by that half-gap every cycle. */
 /* A fade, for a screen element that arrives (the loading screen, job 9.3).
    Opacity only; its duration and curve come from the --m-* tokens where it
    is used. */
@@ -319,31 +316,6 @@ html {
   to   { transform: translateX(var(--mg-news-travel, 0)); }
 }
 
-@keyframes marquee {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
-}
-
-.mg-marquee {
-  display: inline-flex;
-  white-space: nowrap;
-  animation: marquee 110s linear infinite;
-  will-change: transform;
-}
-
-.mg-marquee-copy {
-  padding-right: 3rem;
-}
-
-.mg-marquee:hover {
-  animation-play-state: paused;
-}
-
-/* A reader who has asked not to see motion is not shown a moving ticker. The
-   headlines are all still there and the strip simply scrolls with the page. */
-@media (prefers-reduced-motion: reduce) {
-  .mg-marquee { animation: none; }
-}
 /* ---------------------------------------------------------------------------
    BODY PROSE — one rule, applied everywhere
    ---------------------------------------------------------------------------

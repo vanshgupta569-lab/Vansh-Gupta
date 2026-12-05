@@ -1072,6 +1072,46 @@ async function checkStaleFigures(page: Page) {
  * routed company page, and the valuation screen, which is the only one with
  * the way back to the figures in it.
  */
+/**
+ * WAIT FOR THE HEADER TO STOP MOVING (`KI-42`).
+ *
+ * Past 80px of scroll (`CONDENSE_AT` in `Header.tsx`) the full header slides up
+ * by 64px and a 48px bar slides down, both on a `transform` transition. A fixed
+ * element cannot be brought into view by scrolling the page, so a click aimed
+ * at a header button while that transition is running can never settle:
+ * Playwright reports "element is not stable", scrolls, and retries until it
+ * times out 30 seconds later. Whichever screen the click was meant to open then
+ * reports itself absent, hundreds of lines from the scroll that caused it.
+ *
+ * Measured: from 100px and 400px of scroll the click never lands; from 0px and
+ * 60px (below the threshold, so no transition) and from a settled 1500px and
+ * 4000px it lands in under 520ms.
+ *
+ * This waits on the thing itself -- every transform inside the header unchanged
+ * across two polls -- rather than on a guessed number of milliseconds.
+ */
+async function settleHeader(page: Page) {
+  await page
+    .waitForFunction(
+      `(() => {
+        const header = document.querySelector('header');
+        if (!header) return true;
+        const now = Array.from(header.querySelectorAll('*'))
+          .map((e) => getComputedStyle(e).transform)
+          .join('|') + '@' + Math.round(window.scrollY);
+        const same = window.__mgHeaderWas === now;
+        window.__mgHeaderWas = now;
+        return same;
+      })()`,
+      undefined,
+      { timeout: 4000, polling: 120 }
+    )
+    .catch(() => {
+      // Not a failure of its own: the arms that follow report what they find.
+      console.log('  (the header was still moving after 4s)');
+    });
+}
+
 async function checkHeaderOneLine(page: Page, label: string) {
   const was = page.viewportSize();
   await page.setViewportSize({ width: 1100, height: 900 });
@@ -1160,6 +1200,9 @@ async function checkHeaderOneLine(page: Page, label: string) {
     await page.waitForTimeout(300);
   }
   await page.evaluate(`window.scrollTo(0, ${scrolledTo})`);
+  // THE CAUSE OF `KI-42`. Restoring the scroll re-condenses the header, and
+  // this returned while that transition was still running.
+  await settleHeader(page);
 }
 
 async function checkHeadsOnScreen(page: Page) {
@@ -1451,14 +1494,32 @@ async function editAFigure(page: Page, label: string) {
  * a screenshot taken mid-cycle reading "oading..." where it should have read
  * "[Loading...]".
  *
- * BOTH BRANCHES ARE DRIVEN, because a check that only sees one of them is half
- * a check. A short set of headlines must sit still; a long set must move. The
- * news route is swapped per branch and the company reopened, which is the only
- * way to get real headlines of a known width in front of the real component.
+ * RE-AIMED ON 2026-12-05. The headlines moved to the company OVERVIEW on
+ * 29 November (Nihar; recorded in `VISUAL_SYSTEM.md` as the one named
+ * exception to its own rule against live tickers) and the valuation screen now
+ * carries no news at all. This arm was still opening the valuation screen and
+ * still looking for the old marquee (`[data-ticker-strip]`, `.mg-marquee-copy`),
+ * so it reported "(not there)" against a component that had moved. It had been
+ * reporting that since 29 November without anyone seeing it, because `KI-42`
+ * stopped the run before this point.
  *
- * The strip's position is read as a transform rather than as a screenshot, and
- * sampled twice a second apart, so "it is not moving" is a measurement rather
- * than a glance.
+ * WHAT IT PROVES IS UNCHANGED, and one part is now stronger. Both branches are
+ * still driven -- a short set of headlines must sit still, a long set must move
+ * -- because a check that only sees one of them is half a check. The news route
+ * is swapped per branch and the company reopened, which is the only way to get
+ * real headlines of a known width in front of the real component.
+ *
+ * Two things changed with the component, and the assertions follow it:
+ *
+ *  - ONE COPY, ALWAYS. The old strip rendered the headlines twice to close the
+ *    loop without a gap, and this arm REQUIRED the second copy. Nihar ruled
+ *    that trick out on 29 November because a screen reader reads every headline
+ *    a second time, and the component now crawls one copy out and back. So the
+ *    assertion is inverted: two copies is now the fault.
+ *  - MOVEMENT IS MEASURED, NOT ASKED. The old branch read a `data-scrolling`
+ *    attribute and believed it. An attribute saying "moving" on a strip that is
+ *    not moving is exactly the fault `KI-25` was, so the strip is sampled three
+ *    times across 1.6 seconds and has to have actually moved.
  */
 async function checkTickerOnScreen(page: Page, ticker: string) {
   console.log(`\n=== the news ticker: it moves only when it must ===`);
@@ -1479,33 +1540,51 @@ async function checkTickerOnScreen(page: Page, ticker: string) {
         }),
       })
     );
-    await openModelled(page, ticker);
-    await page.waitForTimeout(1200);
+    // THE OVERVIEW, which is where the headlines live. A search lands on the
+    // company page and the Overview is its first tab.
+    await search(page, ticker);
+    await page.waitForTimeout(1400);
   };
 
-  /** The strip, its window, whether it says it is scrolling, and where it sits. */
+  /** The strip, its window, the state it reports, and where it sits. */
   const readStrip = () =>
     page.evaluate(
       `(() => {
-         const strip = document.querySelector('[data-ticker-strip]');
-         if (!strip) return null;
-         const copy = strip.querySelector('.mg-marquee-copy');
-         const box = strip.parentElement;
+         const el = document.querySelector('[data-news-ticker]');
+         if (!el) return null;
+         const strip = el.querySelector('[data-news-strip]');
+         const box = strip ? strip.parentElement : null;
          return {
-           scrolling: strip.getAttribute('data-scrolling') === 'true',
-           copy: Math.round(copy ? copy.getBoundingClientRect().width : 0),
+           state: el.getAttribute('data-news-ticker'),
+           copy: Math.round(strip ? strip.scrollWidth : 0),
            window: Math.round(box ? box.clientWidth : 0),
-           left: Math.round(strip.getBoundingClientRect().left - (box ? box.getBoundingClientRect().left : 0)),
-           copies: strip.querySelectorAll('.mg-marquee-copy').length,
+           left: Math.round(
+             strip && box
+               ? strip.getBoundingClientRect().left - box.getBoundingClientRect().left
+               : 0
+           ),
+           copies: el.querySelectorAll('[data-news-strip]').length,
+           pause: !!el.querySelector('[data-news-pause]'),
          };
        })()`
     );
 
+  /** Where the strip sits, three times across 1.6 seconds. */
+  const track = async () => {
+    const seen: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const r: any = await readStrip();
+      if (r) seen.push(r.left);
+      if (i < 2) await page.waitForTimeout(800);
+    }
+    return seen;
+  };
+
   // ---- 1. HEADLINES THAT FIT MUST NOT MOVE ----
   await serve(['Board meets Thursday.', 'Dividend declared.']);
-  let a: any = await readStrip();
+  const a: any = await readStrip();
   if (!a) {
-    fail('the news ticker', 'a strip on the analysis screen', '(not there)');
+    fail('the news ticker', 'a strip on the company overview', '(not there)');
     await page.unroute('**/api/news*');
     return;
   }
@@ -1514,19 +1593,18 @@ async function checkTickerOnScreen(page: Page, ticker: string) {
   } else {
     fail('a set of headlines that fits', 'narrower than its window', `${a.copy}px in ${a.window}px`);
   }
-  if (!a.scrolling) ok('a strip that fits is not animated');
-  else fail('a strip that fits', 'no animation', 'it is animated anyway');
-  if (a.copies === 1) ok('and is not duplicated, because there is no loop to hide');
+  if (a.state === 'still') ok('a strip that fits says it is still');
+  else fail('a strip that fits', 'still', `it says "${a.state}"`);
+  if (a.copies === 1) ok('and is rendered once, so no reader hears it twice');
   else fail('copies of a strip that fits', '1', String(a.copies));
-  await page.waitForTimeout(1600);
-  const settled: any = await readStrip();
-  if (settled && Math.abs(settled.left - a.left) <= 1) {
-    ok(`it is still at ${settled.left}px after 1.6 seconds, so nothing is being dragged out of view`);
+  const stayed = await track();
+  if (stayed.length === 3 && Math.max(...stayed) - Math.min(...stayed) <= 1) {
+    ok(`it is still at ${stayed[0]}px across 1.6 seconds, so nothing is being dragged out of view`);
   } else {
     fail(
       'the position of a strip that fits',
       `unchanged at ${a.left}px`,
-      `it moved to ${settled ? settled.left : '?'}px — the text is being scrolled away`
+      `it moved through ${stayed.join('px, ')}px — the text is being scrolled away`
     );
   }
 
@@ -1542,13 +1620,25 @@ async function checkTickerOnScreen(page: Page, ticker: string) {
   } else {
     fail('a set of headlines that overflows', 'wider than its window', `${b ? b.copy : '?'}px in ${b ? b.window : '?'}px`);
   }
-  if (b && b.scrolling) ok('a strip that overflows is animated');
-  else fail('a strip that overflows', 'animated', 'it sits still');
-  if (b && b.copies === 2) {
-    ok('and is duplicated, so the loop closes without a blank gap');
+  if (b && b.state === 'moving') ok('a strip that overflows says it is moving');
+  else fail('a strip that overflows', 'moving', `it says "${b ? b.state : '?'}"`);
+  // AND IS ACTUALLY MOVING. The attribute is the component's own word for it;
+  // this is the thing itself.
+  const moved = await track();
+  if (moved.length === 3 && Math.max(...moved) - Math.min(...moved) > 1) {
+    ok(`and it moves: ${moved.join('px, ')}px across 1.6 seconds`);
   } else {
-    fail('copies of a strip that overflows', '2', String(b ? b.copies : '?'));
+    fail(
+      'a strip that overflows',
+      'to have moved within 1.6 seconds',
+      `it sat at ${moved.join('px, ')}px`
+    );
   }
+  // ONE COPY, NOT TWO. The seamless-loop trick was ruled out on 29 November.
+  if (b && b.copies === 1) ok('and is still rendered once, crawling out and back');
+  else fail('copies of a strip that overflows', '1', String(b ? b.copies : '?'));
+  if (b && b.pause) ok('with a pause control a reader can see');
+  else fail('a pause control beside moving headlines', 'a visible button', '(not there)');
 
   await page.unroute('**/api/news*');
 }
@@ -1801,8 +1891,12 @@ async function checkSavedModelsOnScreen(page: Page, label: string, ticker: strin
   // valuation screen carries the wordmark, the nav, the way back to the
   // figures, the search and the theme control at once.
   await checkHeaderOneLine(page, 'the valuation screen');
+  // THE VISIBLE COPY, not the first in the document. There are two sets of
+  // header controls -- the full header's and the condensed bar's -- and the
+  // one that has slid off the top of the screen cannot be clicked at all.
   const figuresButton = page
     .getByRole('button', { name: /check the figures|corrected figure|moved line/i })
+    .locator('visible=true')
     .first();
   if (!(await figuresButton.count())) {
     fail('the way back to the figures', 'in the header', '(not there)');
@@ -1811,7 +1905,12 @@ async function checkSavedModelsOnScreen(page: Page, label: string, ticker: strin
   // AND IN THOSE WORDS, with nothing corrected or moved yet. The walk below
   // would fail without the button at all, but it would fail as a restore that
   // did not restore, hundreds of lines from the header that dropped it.
-  if (await page.getByRole('button', { name: /^check the figures$/i }).count()) {
+  if (
+    await page
+      .getByRole('button', { name: /^check the figures$/i })
+      .locator('visible=true')
+      .count()
+  ) {
     ok('the header carries "Check the figures" with nothing yet corrected or moved');
   } else {
     fail(
@@ -4613,8 +4712,42 @@ async function checkFeatureGate(browser: Browser) {
     ...Array.from({ length: 250 }, (_, i) => ({ ticker: `C${i}`, exchange: exchanges[i % 4], homeListing: true })),
     ...Array.from({ length: 12 }, (_, i) => ({ ticker: `D${i}`, exchange: 'TSX', homeListing: false })),
   ];
-  // Worked out here, by the rule in LANDING §2.3, not by the code under test.
-  const wantCount = '200+';
+  // WORKED OUT HERE, BY THE RULE, not by calling the code under test.
+  //
+  // RE-AIMED ON 2026-12-05. The count used to be the size of the screener
+  // table this check mocks -- 250 home listings, so "200+". Nihar changed it
+  // on 16 November to the size of the universe the engine can actually value
+  // (`src/data/coverageCount.ts`): SEC filers whose filings carry the line the
+  // engine needs, plus the listings no SEC archive holds. That figure does not
+  // come from the screener at all, so mocking 250 rows no longer moves it and
+  // this arm was asserting a rule the page had stopped following. It had been
+  // doing so since 16 November without anyone seeing it, because `KI-42`
+  // stopped the run before this point.
+  //
+  // WHAT IT PROVES IS UNCHANGED: the count is derived from committed data by a
+  // stated rule and is never written by hand. The rule is applied here --
+  // filers plus non-US listings, rounded DOWN to the hundred -- so this is not
+  // `coverageCountLabel` compared against itself. The one thing read from the
+  // source is `US_EXCHANGES`, a judgement that belongs in exactly one place.
+  const RATES: any = await import(`file:///${REPO}/src/data/baseRates.json`, { with: { type: 'json' } });
+  const LISTINGS: any = await import(`file:///${REPO}/src/data/instantListings.ts`);
+  const CC: any = await import(`file:///${REPO}/src/data/coverageCount.ts`);
+  const usExchanges = new Set((CC.US_EXCHANGES as string[]).map((e) => e.toLowerCase()));
+  const secFilers = Number((RATES.default ?? RATES).filersUsed) || 0;
+  const nonUs = (LISTINGS.default as any[]).filter(
+    (l) => l?.exchange && !usExchanges.has(String(l.exchange).toLowerCase())
+  ).length;
+  const wholeCount = secFilers + nonUs;
+  const wantCount = `${Math.min(9_999, Math.floor(wholeCount / 100) * 100).toLocaleString('en-GB')}+`;
+  // AND THE DAY THE ARCHIVE BEHIND IT WAS READ. A count with no date is not
+  // auditable, and the date is committed beside the figure.
+  const archiveAt = (RATES.default ?? RATES).builtAt;
+  const countStamp = archiveAt
+    ? new Date(archiveAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    : null;
+  // THE EXCHANGE NAMES ARE STILL CHECKED, behind the control Nihar moved them
+  // to on 16 November: twenty-six names set as a comma run were three lines of
+  // the busiest text on the page. They open on demand, so the check opens them.
   const wantExchanges = [...exchanges].sort().join(' · ');
   const built = '2026-11-01T00:00:00Z';
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
@@ -4625,6 +4758,14 @@ async function checkFeatureGate(browser: Browser) {
   const p = await ctx.newPage();
   await p.goto(BASE, { waitUntil: 'networkidle' });
   await revealWholePage(p);
+  // OPEN THE EXCHANGE NAMES. They sit behind "Which ones?" since 16 November,
+  // so a check that only reads the resting page cannot see them at all.
+  const namesButton = p.locator('[data-stat-names="exchanges"]');
+  const namesOpened = (await namesButton.count()) > 0;
+  if (namesOpened) {
+    await namesButton.first().click();
+    await p.waitForTimeout(300);
+  }
   const page: any = await p.evaluate(`(() => ({
     text: document.body.innerText,
     features: Array.from(document.querySelectorAll('[data-feature]')).map((el) => ({
@@ -4656,9 +4797,28 @@ async function checkFeatureGate(browser: Browser) {
   const count = page.stats.find((x: any) => x.key === 'companies');
   if (!count) issues.push('there is no company-count tile with a screener table to count');
   else {
-    if (!count.text.includes(wantCount)) issues.push(`the count reads "${count.text.split('\n')[0]}", not ${wantCount} for 250 companies`);
-    if (!count.text.includes(wantExchanges)) issues.push(`the exchanges read "${count.text}", not ${wantExchanges}`);
-    if (!/as at 1 Nov 2026/.test(count.text)) issues.push('the count does not say what date the table is as at');
+    if (!count.text.includes(wantCount)) {
+      issues.push(
+        `the count reads "${count.text.split(String.fromCharCode(10))[0]}", not ${wantCount} ` +
+          `for ${wholeCount.toLocaleString('en-GB')} companies ` +
+          `(${secFilers.toLocaleString('en-GB')} filers plus ${nonUs} listed elsewhere)`
+      );
+    }
+    // AND SAYS WHEN. A count with no date is not auditable, and the date the
+    // SEC archive behind it was read is committed in `baseRates.json`.
+    if (countStamp && !count.text.includes(countStamp)) {
+      issues.push(`the count does not say what date its archive was read - expected "as at ${countStamp}"`);
+    }
+  }
+  // THE EXCHANGE NAMES, where they now live.
+  if (!namesOpened) {
+    issues.push('there is no "Which ones?" control to open the exchange names');
+  } else {
+    const names = page.stats.find((x: any) => x.key === 'exchanges');
+    if (!names) issues.push('there is no exchanges tile with a screener table to count');
+    else if (!names.text.includes(wantExchanges)) {
+      issues.push(`the exchange names read "${names.text.replace(/\s+/g, ' ')}", not ${wantExchanges}`);
+    }
   }
   if (/10,000\+/.test(page.text)) issues.push('the page says 10,000+ with 250 companies in the table');
   if (!FR.CLAIMS.showFreeToUse && /cost to use|free to use/i.test(page.text)) issues.push('the page says it is free to use before pricing is decided (decision 2)');
@@ -4675,7 +4835,10 @@ async function checkFeatureGate(browser: Browser) {
     ok(
       `${page.features.length} feature elements, each with the register's status and nothing that opens unless shipped; ` +
         `${unshipped.length} unshipped features, none described in the present tense; no invented quarter; ` +
-        `the count reads ${wantCount} from 250 companies over ${wantExchanges}, as at 1 Nov 2026; no free-to-use or three-approaches claim`
+        `the count reads ${wantCount} from ${wholeCount.toLocaleString('en-GB')} the engine can value ` +
+          `(${secFilers.toLocaleString('en-GB')} filers plus ${nonUs} listed elsewhere, as at ${countStamp ?? 'no date'}), ` +
+          `the ${exchanges.length} exchanges named behind "Which ones?" as ${wantExchanges}; ` +
+          `no free-to-use or three-approaches claim`
     );
 }
 
@@ -5335,7 +5498,8 @@ async function checkHeaderAndMenu(browser: Browser) {
 // is held more than 1,200ms past finishing. Then in the browser: a build
 // answered at once never opens the modal; a build held open shows "Step 1 of
 // 2" with the fill at 0 (nothing creeps), no percentage and no counting
-// seconds, a fixed 232px card area, "Taking longer than usual." by 15
+// seconds, a card area that reserves 148px and never jumps as the cards
+// change, "Taking longer than usual." by 15
 // seconds; Esc closes it and gives focus back to the search field, and the
 // late answer is ignored; Esc at 300ms, before the modal, cancels too.
 async function checkLoadingScreen(browser: Browser) {
@@ -5415,13 +5579,29 @@ async function checkLoadingScreen(browser: Browser) {
     else {
       if (v.step !== 'Step 1 of 2') issues.push(`a held build reads "${v.step}", not "Step 1 of 2"`);
       if (v.fill !== '0') issues.push(`the fill is ${v.fill} with no stage finished, not 0`);
-      if (v.area !== 232) issues.push(`the card area is ${v.area}px high at 1440, not a fixed 232`);
+      // NOT A FIXED NUMBER ANY MORE. The card area was a fixed 232px until the
+      // cards were reformatted on 2026-12-04; it now reserves a minimum
+      // (`min-h-[164px] sm:min-h-[148px]`) and sizes to its content. What the
+      // 232 was really guarding was that NOTHING JUMPS as the cards rotate, so
+      // that is what is measured: the height is read again below, after a
+      // rotation, and the two must agree.
+      if (v.area === null) issues.push('no card area on the loading screen');
+      else if (v.area < 148) issues.push(`the card area is ${v.area}px at 1440, below the 148px reserved`);
       if (!v.cancel) issues.push('no Cancel on the loading screen');
       if (/\d\s*%/.test(v.text)) issues.push(`a percentage in the loading screen's progress: "${v.text.trim().slice(0, 80)}"`);
     }
     const a = (await modal.textContent().catch(() => '')) || '';
     await p.waitForTimeout(2000);
     const b = (await modal.textContent().catch(() => '')) || '';
+    // THE OTHER HALF OF THE NO-JUMP MEASUREMENT (see the card area above). Two
+    // seconds is longer than a card is held, so this is a different card in the
+    // same area, and the area must not have moved.
+    const areaAgain: any = await p.evaluate(
+      `(() => { const a = document.querySelector('[data-build-card-area]'); return a ? Math.round(a.getBoundingClientRect().height) : null; })()`
+    );
+    if (v && v.area !== null && areaAgain !== v.area) {
+      issues.push(`the card area jumped from ${v.area}px to ${areaAgain}px as the cards changed`);
+    }
     const secs = (x: string) => (x.match(/\b\d+\s*(s|sec|seconds)\b/g) || []).join();
     if (secs(a) !== secs(b) && secs(b)) issues.push('a counting number of seconds on the loading screen');
     await p.waitForFunction(`(document.querySelector('[data-build-modal]')?.textContent || '').includes('Taking longer than usual.')`, null, { timeout: 16_000 }).catch(() => {});
@@ -5436,7 +5616,7 @@ async function checkLoadingScreen(browser: Browser) {
     await p.waitForTimeout(6000);
     if (/\/company\//.test(p.url())) issues.push('the cancelled build still opened the company when its answer came');
     await started;
-    measured = v ? `${v.step}, fill ${v.fill}, card area ${v.area}px` : '';
+    measured = v ? `${v.step}, fill ${v.fill}, card area ${v.area}px and still ${areaAgain}px a rotation later` : '';
     await ctx.close();
   }
 
