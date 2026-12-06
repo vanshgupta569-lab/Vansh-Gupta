@@ -70,7 +70,7 @@ export const MarginNotesSection: React.FC<Props> = ({ onOpenNotes }) => {
           11 &middot; The margin notes
         </p>
         <h2
-          className="text-[30px] sm:text-[40px] lg:text-[54px] mb-4"
+          className="text-title mb-4"
           style={{ ...DISPLAY, color: PAPER_INK }}
         >
           The Margin Notes

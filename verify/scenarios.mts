@@ -1552,11 +1552,143 @@ for (const [key, what, sname] of [['da', 'D&A', 'K sweep: switch OFF, depreciati
     for (const s of strays.slice(0, 10)) console.log(`           ${s}`);
   }
 
+  // -- AND NOBODY MIXES ONE INLINE EITHER (Nihar, 5 December 2026)
+  //
+  // The arm above catches `const WARN = '#1A1207'` at the top of a file. It
+  // does not catch the same colour written where it is used -- in a
+  // `bg-[#1A1207]` class, an inline `style`, or a template string inside a
+  // <style> block -- and that is where thirteen of them were hiding on
+  // 5 December: a second green a shade off the palette's on the screener,
+  // the paper palette's quiet set as 10px text on the dark page at 3.47:1,
+  // the four stops of the hero's sky, and the warning notice's ground and
+  // hairline.
+  //
+  // The rule is an allow-list that can only shrink, NOT 'the stylesheet
+  // knows it'. That first wording could not fail: the moment a colour was
+  // declared in `:root` -- which is the whole point of naming it -- writing
+  // the same hex by hand in a component became legal again, and breaking the
+  // warning notice on purpose was reported as clean. `LEGACY_HEX_SPELLINGS`
+  // in tokens.ts names the spellings that are still in `src/` and why each
+  // one is tolerated; `LEGACY_HEX_COUNT` is how many there are. Any hex
+  // outside the list fails, and so does a rise in the count.
+  //
+  // Comments are stripped first, so a comment may still name a colour.
+  const ALLOWED = new Set(
+    (T.LEGACY_HEX_SPELLINGS as string[]).map((h) => h.toUpperCase())
+  );
+  const mixed: string[] = [];
+  let hexesRead = 0;
+  const walk = (dir: string): string[] =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const p = path.join(dir, e.name);
+      return e.isDirectory() ? walk(p) : /\.tsx?$/.test(e.name) ? [p] : [];
+    });
+  for (const p of walk(path.join(REPO, 'src'))) {
+    if (p.endsWith(`design${path.sep}tokens.ts`)) continue;
+    const bare = fs
+      .readFileSync(p, 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .replace(/^\s*\/\/.*$/gm, ' ');
+    bare.split(String.fromCharCode(10)).forEach((line, i) => {
+      for (const m of line.match(/#[0-9A-Fa-f]{6}/g) || []) {
+        hexesRead++;
+        if (!ALLOWED.has(m.toUpperCase()))
+          mixed.push(`${path.relative(REPO, p).split(path.sep).join('/')}:${i + 1}  ${m}`);
+      }
+    });
+  }
+  if (mixed.length) {
+    bad += mixed.length;
+    console.log(
+      '  PROBLEM: a colour is mixed by hand where it is used, so the palette cannot reach it:'
+    );
+    for (const s of mixed.slice(0, 12)) console.log(`           ${s}`);
+  }
+  if (hexesRead > T.LEGACY_HEX_COUNT) {
+    bad++;
+    console.log(
+      `  PROBLEM: ${hexesRead} hand-written hexes in src, up from the ${T.LEGACY_HEX_COUNT} recorded;` +
+        ' the list may only shrink'
+    );
+  } else if (hexesRead < T.LEGACY_HEX_COUNT) {
+    bad++;
+    console.log(
+      `  PROBLEM: ${hexesRead} hand-written hexes in src, below the ${T.LEGACY_HEX_COUNT} recorded;` +
+        ' lower LEGACY_HEX_COUNT to ' + hexesRead
+    );
+  }
+
+  // -- A LADDER THAT COLLAPSES IS NOT A LADDER (Nihar, 5 December 2026)
+  //
+  // The landing page wrote twelve headings as `text-[28px] sm:text-[34px]
+  // lg:text-[44px]`, and the remapping block snapped all three onto the title
+  // step, so the page was authored against eight sizes it never got and the
+  // closing line came out no larger than a mid-page subhead. Deleting them
+  // changed nothing a reader could see, which is exactly why nothing would
+  // have noticed them coming back.
+  //
+  // The mapping is READ FROM index.css rather than restated here, so there is
+  // no second copy to go stale (CLAUDE.md, 'two copies of a positional
+  // layout'), and the later rule wins, as the cascade has it.
+  const plain = css.split(String.fromCharCode(92)).join('');
+  const SIZE_OF = new Map<string, string>();
+  for (let i = plain.indexOf('.text-['); i >= 0; i = plain.indexOf('.text-[', i + 1)) {
+    const shut = plain.indexOf(']', i);
+    if (shut < 0) break;
+    const px = plain.slice(i + 7, shut);
+    if (!px.endsWith('px')) continue;
+    const open = plain.indexOf('{', shut);
+    const close = plain.indexOf('}', open);
+    if (open < 0 || close < 0) break;
+    const body = plain.slice(open + 1, close);
+    const fsAt = body.indexOf('font-size:');
+    if (fsAt < 0) continue;
+    SIZE_OF.set(px, body.slice(fsAt + 10, body.indexOf(';', fsAt)).trim());
+  }
+  const BREAKPOINTS = ['sm:', 'md:', 'lg:', 'xl:'];
+  const collapsed: string[] = [];
+  let laddersRead = 0;
+  for (const p of walk(path.join(REPO, 'src'))) {
+    fs.readFileSync(p, 'utf8')
+      .split(String.fromCharCode(10))
+      .forEach((line, i) => {
+        const rungs: { spelling: string; size: string; responsive: boolean }[] = [];
+        for (let k = line.indexOf('text-['); k >= 0; k = line.indexOf('text-[', k + 1)) {
+          const shut = line.indexOf(']', k);
+          if (shut < 0) break;
+          const px = line.slice(k + 6, shut);
+          const size = SIZE_OF.get(px);
+          if (!px.endsWith('px') || !size) continue;
+          const before = line.slice(Math.max(0, k - 3), k);
+          rungs.push({
+            spelling: (BREAKPOINTS.includes(before) ? before : '') + 'text-[' + px + ']',
+            size,
+            responsive: BREAKPOINTS.includes(before),
+          });
+        }
+        if (rungs.length < 2 || !rungs.some((r) => r.responsive)) return;
+        laddersRead++;
+        if (new Set(rungs.map((r) => r.size)).size > 1) return;
+        collapsed.push(
+          `${path.relative(REPO, p).split(path.sep).join('/')}:${i + 1}  ` +
+            `${rungs.map((r) => r.spelling).join(' ')} -> every one of them ${rungs[0].size}`
+        );
+      });
+  }
+  if (collapsed.length) {
+    bad += collapsed.length;
+    console.log(
+      '  PROBLEM: a responsive type ladder whose breakpoints all land on one step, so it does nothing:'
+    );
+    for (const s of collapsed.slice(0, 12)) console.log(`           ${s}`);
+  }
+
   const counted = T.TEXT_ON_DARK.length * T.DARK_GROUNDS.length + T.TEXT_ON_PAPER.length * T.PAPER_GROUNDS.length;
   console.log(
     `  ${counted} text-and-ground pairs and ${boundaryPairs} boundary-and-ground pairs measured, ` +
       `2 sequential ramps checked, ${Object.keys(T.CSS_VARIABLES).length} custom properties and ${sizesCompared} type steps compared ` +
-      `against src/index.css -- ${
+      `against src/index.css, ${hexesRead} hand-written hexes in src read against the shrinking list, ` +
+      `${SIZE_OF.size} remapped sizes read from the stylesheet and ${laddersRead} responsive ladders resolved -- ${
         bad
           ? bad + ' PROBLEMS'
           : `words all clear ${T.CONTRAST_FLOOR}:1, worst ${worst.ratio.toFixed(2)}:1 (${worst.what}); ` +

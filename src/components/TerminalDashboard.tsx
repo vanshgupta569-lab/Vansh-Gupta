@@ -1278,13 +1278,13 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
                     type="button"
                     onClick={() => onOpenCompanyPage(company.ticker)}
                     title={`Everything on ${company.name}: overview, financials, filings, ownership`}
-                    className="block max-w-full truncate font-display text-[19px] font-medium tracking-tight text-ink transition-colors hover:text-accent-text cursor-pointer sm:text-[22px]"
+                    className="block max-w-full truncate font-display text-section font-medium tracking-tight text-ink transition-colors hover:text-accent-text cursor-pointer"
                   >
                     {company.name}
                   </button>
                 </h1>
               ) : (
-                <h1 className="truncate font-display text-[19px] font-medium tracking-tight text-ink sm:text-[22px]">
+                <h1 className="truncate font-display text-section font-medium tracking-tight text-ink">
                   {company.name}
                 </h1>
               )}
@@ -1366,7 +1366,7 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
                      opinion on a security dressed as a style. The words say
                      which way it is; the pill is neutral. */
                   bankPremiumPct !== null ? (
-                    <Pill tone="neutral">
+                    <Pill name="premium" tone="neutral">
                       {`Price ${Math.abs(bankPremiumPct)}% ${bankPremiumPct > 0 ? 'above' : 'below'}`}
                     </Pill>
                   ) : undefined
@@ -1395,13 +1395,35 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
                       : undefined
                 }
                 pill={
-                  /* NEUTRAL, SIGN ONLY (Nihar, 16 November 2026). The day's
-                     move was green when up and oxblood when down -- a traffic
-                     light, the same objection that took colour off the
-                     headline premium and discount pills on 13 November. The
-                     sign says which way it went; the colour said how to feel
-                     about it. */
-                  <Pill tone="neutral">
+                  /* SIGN AND COLOUR, ON THE DAY'S MOVE ALONE (Nihar,
+                     5 December 2026). This reverses his own decision of
+                     16 November, which had made this pill neutral. The scope
+                     is deliberately narrow: a day's move is the market's own
+                     reported fact, and green-for-up is the convention every
+                     price source uses, so colouring it reports what happened
+                     rather than judging it.
+
+                     The premium and discount pills BELOW stay neutral. Those
+                     are a comparison this site computed -- the price against
+                     a value this engine built -- so colouring one would be an
+                     opinion on a security dressed as a style, which is what
+                     STUDIO_SPEC 4.2 and standing decision 6 are about. The
+                     two cases are not the same case. DESIGN.md records both
+                     under "Colour on the day's move".
+
+                     The sign stays whatever the colour does: a reader who
+                     cannot separate the two hues still has to be able to
+                     read which way it went. */
+                  <Pill
+                    name="day-change"
+                    tone={
+                      displayChangePct > 0
+                        ? 'positive'
+                        : displayChangePct < 0
+                          ? 'negative'
+                          : 'neutral'
+                    }
+                  >
                     {displayChangePct > 0 ? '+' : displayChangePct < 0 ? '−' : ''}
                     {Math.abs(displayChangePct)}%
                   </Pill>
@@ -1432,7 +1454,7 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
                   }
                   pill={
                     premiumAgainst.perpetuity !== null ? (
-                      <Pill tone="neutral">
+                      <Pill name="premium" tone="neutral">
                         {`Price ${Math.abs(premiumAgainst.perpetuity)}% ${
                           premiumAgainst.perpetuity > 0 ? 'above' : 'below'
                         }`}
@@ -1454,7 +1476,7 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
                     foot={inTrading.exit ? `${inTrading.exit.text} in ${inTrading.exit.currency}` : undefined}
                     pill={
                       premiumAgainst.exit !== null ? (
-                        <Pill tone="neutral">
+                        <Pill name="premium" tone="neutral">
                           {`Price ${Math.abs(premiumAgainst.exit)}% ${
                             premiumAgainst.exit > 0 ? 'above' : 'below'
                           }`}
@@ -1483,13 +1505,35 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
                       : undefined
                 }
                 pill={
-                  /* NEUTRAL, SIGN ONLY (Nihar, 16 November 2026). The day's
-                     move was green when up and oxblood when down -- a traffic
-                     light, the same objection that took colour off the
-                     headline premium and discount pills on 13 November. The
-                     sign says which way it went; the colour said how to feel
-                     about it. */
-                  <Pill tone="neutral">
+                  /* SIGN AND COLOUR, ON THE DAY'S MOVE ALONE (Nihar,
+                     5 December 2026). This reverses his own decision of
+                     16 November, which had made this pill neutral. The scope
+                     is deliberately narrow: a day's move is the market's own
+                     reported fact, and green-for-up is the convention every
+                     price source uses, so colouring it reports what happened
+                     rather than judging it.
+
+                     The premium and discount pills BELOW stay neutral. Those
+                     are a comparison this site computed -- the price against
+                     a value this engine built -- so colouring one would be an
+                     opinion on a security dressed as a style, which is what
+                     STUDIO_SPEC 4.2 and standing decision 6 are about. The
+                     two cases are not the same case. DESIGN.md records both
+                     under "Colour on the day's move".
+
+                     The sign stays whatever the colour does: a reader who
+                     cannot separate the two hues still has to be able to
+                     read which way it went. */
+                  <Pill
+                    name="day-change"
+                    tone={
+                      displayChangePct > 0
+                        ? 'positive'
+                        : displayChangePct < 0
+                          ? 'negative'
+                          : 'neutral'
+                    }
+                  >
                     {displayChangePct > 0 ? '+' : displayChangePct < 0 ? '−' : ''}
                     {Math.abs(displayChangePct)}%
                   </Pill>

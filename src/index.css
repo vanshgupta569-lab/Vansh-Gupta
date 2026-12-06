@@ -56,6 +56,9 @@
   --color-positive-line: var(--m-positive-line);
   --color-positive-fill: var(--m-positive-fill);
   --color-amber: var(--m-amber);
+  --color-amber-fill: var(--m-amber-fill);
+  --color-amber-line: var(--m-amber-line);
+  --color-line-hover: var(--m-line-hover);
   --color-overlay: var(--m-overlay);
   --color-line-control: var(--m-line-control);
   --color-scrim: var(--m-scrim);
@@ -448,6 +451,18 @@ html {
   --m-positive-line: #2F5C45;
   --m-positive-fill: #12211A;
   --m-amber: #C79A2E;
+  /* Named for their jobs on 5 December 2026, when the colours that had
+     been written out by hand inside components came into the palette.
+     Mirrors DARK.amberFill, DARK.amberLine and DARK.lineHover. */
+  --m-amber-fill: #1A1207;
+  --m-amber-line: #5C4415;
+  --m-line-hover: #4A4740;
+  /* The four stops of the sky behind the hero, centre first. Mirrors
+     NIGHT. The only ground on the site that is not one flat tone. */
+  --m-night-1: #14141C;
+  --m-night-2: #0E0E13;
+  --m-night-3: #08080B;
+  --m-night-4: #060608;
   /* Raised above a panel; a control's 3:1 boundary; behind a modal.
      docs/VISUAL_SYSTEM.md section 2. */
   --m-overlay: #16161A;
@@ -928,11 +943,48 @@ canvas[aria-hidden="true"] { touch-action: pan-y; }
 
 /* The steps by name, for a screen written from now on. `text-hero` is the
    title size in the figure face; `text-lead` and `text-display` belong to
-   the landing page alone (the dashboard check fails them anywhere else). */
+   the landing page alone (the dashboard check fails them anywhere else).
+
+   `text-title` and `text-section` were added on 5 December 2026, when the
+   landing page stopped writing twelve responsive ladders that every
+   breakpoint of snapped back onto one step anyway. A screen that wants a
+   step now names it, and the name is the size it gets. */
+.text-title { font-size: var(--m-size-title); }
+.text-section { font-size: var(--m-size-section); }
+.text-body { font-size: var(--m-size-body); }
 .text-tile { font-size: var(--m-size-tile); }
 .text-hero { font-size: var(--m-size-title); }
 .text-lead { font-size: var(--m-size-lead); }
 .text-display { font-size: var(--m-size-display); }
+
+/* ================================================================== */
+/* THE HERO POSTER'S LOWER EDGE                                        */
+/*                                                                     */
+/* The poster is a photograph of the sky it sits in, so wherever it    */
+/* stops, its last row meets a live gradient that is a shade different */
+/* and the join reads as a horizontal line. Both pictures are faded    */
+/* out at the bottom instead -- but they stop in different places, so  */
+/* they need different fades, which is why this is here rather than in */
+/* an inline style (Nihar, 5 December 2026).                           */
+/*                                                                     */
+/* On a phone the element IS the band, so the fade has to stay clear   */
+/* of the letters: the word sits inside the middle 84% of its own      */
+/* picture, and the fade starts below that.                            */
+/* ================================================================== */
+
+[data-hero-poster] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 86%, transparent 100%);
+}
+
+/* Above 640 the picture covers the whole hero, so the fade has the room */
+/* to be slow and starts well below the words.                           */
+@media (min-width: 640px) {
+  [data-hero-poster] {
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 94%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 94%);
+  }
+}
 
 /* SVG TEXT IS TYPE TOO. A chart's axis labels arrive as a `font-size`
    attribute, which none of the class remapping above can see; at 11 they sat

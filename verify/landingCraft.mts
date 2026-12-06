@@ -212,6 +212,7 @@ for (const width of [1440, 390]) {
         boxH: Math.round(r.height),
         natW: el.naturalWidth || 1440,
         natH: el.naturalHeight || 900,
+        chose: (el.currentSrc || el.src || '').split('/').pop(),
       };
     })()`);
     if (!poster) {
@@ -228,6 +229,38 @@ for (const width of [1440, 390]) {
         );
       } else {
         say(`${width}: the hero poster keeps ${(kept * 100).toFixed(0)}% of its width (object-fit: ${poster.fit})`);
+      }
+
+      // AND IT IS THE RIGHT PICTURE, AT THE SIZE OF THE SCREEN.
+      //
+      // Keeping 100% of the width is what `object-contain` does by
+      // definition, so the arm above passed while a phone was being shown
+      // the WIDE picture shrunk into a thin band: the whole word, far too
+      // small, which is the fault LANDING_SPEC 4's second asset exists to
+      // fix. So: which file the browser actually chose, and how much of
+      // the screen's width the word is painted across.
+      const phone = width <= 640;
+      const wantFile = phone ? 'hero-poster-phone.webp' : 'hero-poster.webp';
+      if (poster.chose !== wantFile) {
+        fail(`${width}: the hero poster is ${poster.chose}, not ${wantFile}`);
+      } else if (phone && (poster.natW !== 684 || poster.natH !== 165)) {
+        fail(`${width}: the phone poster is ${poster.natW}x${poster.natH}, not 684x165`);
+      } else {
+        // With the picture and its box the same shape, `cover` paints the
+        // whole width; a mismatch would letterbox it and this would drop.
+        const painted =
+          poster.fit === 'contain'
+            ? Math.min(poster.boxW, Math.round(poster.boxH * (poster.natW / poster.natH)))
+            : poster.boxW;
+        const across = painted / width;
+        if (phone && across < 0.98) {
+          fail(
+            `${width}: the hero poster is painted ${painted}px across a ${width}px screen ` +
+              `(${(across * 100).toFixed(0)}%) -- the word arrives small`
+          );
+        } else {
+          say(`${width}: ${poster.chose}, ${poster.natW}x${poster.natH}, painted ${painted}px across`);
+        }
       }
     }
 

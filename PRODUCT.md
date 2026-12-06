@@ -77,6 +77,35 @@ either right about what the filing supports or explicit that it can't say.
 - No testimonials, customer names, usage figures or accuracy benchmarks exist;
   future work must not invent them.
 
+## Standing Rules
+
+**Keep the code structured and clean at all times: no dead code, no leftover
+settings, no duplicate logic.** Nihar, 5 December 2026.
+
+Not a tidying preference — a correctness rule, because every one of these has
+already cost a session here. A leftover setting describes a rule the screen
+does not follow, so the code stops being evidence of what the site does:
+twenty-three responsive type ladders were written against sizes the
+stylesheet never gave them, and the closing line of the landing page was set
+as the largest type on the site while rendering no larger than a mid-page
+subhead. Duplicate logic drifts: a second green a shade off the palette's, a
+row map kept in two files, a sheet seeded from the engine's own answer
+(`KI-4`). Dead code is read as live by the next person and defended as though
+it mattered.
+
+How it is applied, so it is a rule and not an intention:
+
+- **Delete, do not comment out.** The history keeps what was there.
+- **One definition.** If two places have to agree, one of them reads the
+  other, and a check compares them where they cannot.
+- **A setting that changes nothing is removed, not documented.**
+- **Prefer a check to a note.** The ratchets — `LEGACY_HEX_COUNT`,
+  `TYPE_RATCHET` — exist so a debt can only shrink. A debt with a number on it
+  is being paid down; a debt in a comment is being kept.
+- **Tidy the thing you are already holding.** Cleaning one component while
+  editing it is the job; a repository-wide sweep is its own job, with its own
+  commit.
+
 ## Product Principles
 
 1. The filing is the authority: a number the filing doesn't support doesn't

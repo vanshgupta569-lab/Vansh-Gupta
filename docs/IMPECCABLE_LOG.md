@@ -82,7 +82,21 @@ and the commit.)*
 
 *(Nihar decides each. Nothing here has been changed in the code.)*
 
-### 1. The day's price-change pill is still coloured by its sign
+### 1. The day's price-change pill — SETTLED
+
+**RESOLVED — Nihar decided it on 5 December 2026: the colour stays, and the
+sign stays with it.** Narrowly: the day's move is coloured, the premium and
+discount pills beside it are not. `verify:dashboard` now reads the painted
+colour of every pill on the valuation screen and fails on either half — because
+nothing had ever checked it, which is how the colour came off on 16 November
+and went back on on 5 December with no run noticing either time. Recorded in
+`DESIGN.md` ("Colour On The Day's Move Rule") and as a named exception in
+`docs/VISUAL_SYSTEM.md`.
+
+**The account below was already out of date when this file carried it to
+Nihar.** The pills had been made neutral on 16 November 2026, three weeks
+before, so the decision is a reversal of that one rather than a confirmation
+of how the screen stood. The entry is kept as written:
 
 **Where.** The valuation screen's headline block, the `Price the valuation is
 struck at` cell — `src/components/TerminalDashboard.tsx`, two pills reading
@@ -109,7 +123,14 @@ decision, not a tidy-up, so it is here rather than in the code.**
 
 **RESOLVED — Nihar approved it, 13 November 2026**, on the condition that every section stays and nothing is removed. Done: the `min-h-screen` blocks are gone, each section is sized by its content on the spec's own 96px/64px gaps, the hero keeps a full viewport at the spec's `min(100svh, 900px)`, and the pinned margin section — whose height IS its scroll distance per row — went from 62vh a row to 30vh rather than being collapsed. **Measured: 15,969px → 11,756px at 1440 (−26%); 16,053px → 12,174px at 390 (−24%).** Recorded as decision 0 in `LANDING_SPEC`.
 
-### 3. "Four ways in", where three doors are shut
+### 3. "Four ways in", where three doors are shut — PART SETTLED
+
+**Nihar decided on 5 December 2026: the "Planned" tags stay.** The list itself
+is out of date — the register behind it does not know about the screener, the
+financials tab, the cost-of-capital card, saved versions, the peer workbook,
+batch or the Learn hub, all built — so he asked for a proposed replacement,
+which is in `docs/FIVE_DECISIONS.md` section 2 with the register additions it
+needs. **The page is unchanged until he picks.** The entry follows:
 
 **Where.** `landingPage.tsx:277`, the `ROUTES` list.
 
@@ -140,17 +161,25 @@ shipped.
 
 Carried forward rather than dropped. None is a conflict; each is work.
 
-**Five of these are waiting on a decision rather than on work**, and they are
-written out for a non-technical reader in `docs/FIVE_DECISIONS.md` — what each
-one is, what Nihar would see, the options and a recommendation: the day’s
-price-change pill, the "Ways in" planned tags, the second phone poster (#1
-below), the twelve inert type ladders (#2 below) and four non-palette hex
-surfaces.
+**All five of these were decided on 5 December 2026**, and the record — what he
+decided, what was done, and the two things still waiting on him — is in
+`docs/FIVE_DECISIONS.md`. They were the day’s price-change pill (keep the
+colour), the "Ways in" planned tags (keep the tags; a new list proposed), the
+second phone poster (#1 below, cut), the type ladders (#2 below, deleted) and
+the hand-mixed colours (named for their jobs).
+
+**Two counts in that file were mine and both were wrong, the real ones being
+worse.** It said "twelve inert type ladders": searching the whole of `src/`
+rather than the landing page alone found **twenty-three**. It said "four
+non-palette hex surfaces": **thirteen** colours were written out where they
+were used, one of them the paper palette’s quiet grey set as 10px text on the
+dark page at **3.47:1**, under the 4.5 floor. All twenty-three and all
+thirteen are fixed, each behind a check that was proved by breaking it.
 
 | # | Screen | Finding | Measured |
 |---|---|---|---|
-| 1 | Landing | **A second hero poster for phones.** `LANDING_SPEC §4` specifies two — WebP 1680×405 ≤60KB desktop, 684×165 ≤20KB at ≤640px — and one exists. The interim is `object-contain` at phone widths, which shows the whole word small rather than a fragment large. The real fix is the second asset. | At 390 under `object-cover` the poster kept **29% of its width**: the name read "rgina". `verify:craft` reports the percentage. |
-| 2 | Landing | **Twelve headings write responsive ladders that do nothing.** `text-[28px] sm:text-[34px] lg:text-[44px]` — all three snap to `--m-size-title` in `src/index.css`. The remap is deliberate and correct; the page is authored against eight sizes it never gets. The closing statement renders no larger than a mid-page subhead. | 12 headings, 1 rendered size (clamp(28px, 2.8vw, 36px)). Only one `text-display` on the page. |
+| ~~1~~ | Landing | **DONE (Nihar, 5 Dec).** Cut to the size the spec names, from the live settled field, by a committed script — the wide one had been captured by hand in November with no script, so there was no way to cut a second that matched it. The phone now gets a picture the shape of the band it sits in. Original finding: **A second hero poster for phones.** `LANDING_SPEC §4` specifies two — WebP 1680×405 ≤60KB desktop, 684×165 ≤20KB at ≤640px — and one exists. The interim is `object-contain` at phone widths, which shows the whole word small rather than a fragment large. The real fix is the second asset. | At 390 under `object-cover` the poster kept **29% of its width**: the name read "rgina". `verify:craft` reports the percentage. |
+| ~~2~~ | Landing | **DONE (Nihar, 5 Dec), and it was twenty-three, not twelve** — eleven more on the screener, the margin section, the methodology grid, the company header and a valuation heading. Each now names the step it was already getting, so nothing changed size; `npm run verify` resolves every responsive size through the stylesheet's own rules and fails on any that collapses. Six real ladders remain. Original finding: **Twelve headings write responsive ladders that do nothing.** `text-[28px] sm:text-[34px] lg:text-[44px]` — all three snap to `--m-size-title` in `src/index.css`. The remap is deliberate and correct; the page is authored against eight sizes it never gets. The closing statement renders no larger than a mid-page subhead. | 12 headings, 1 rendered size (clamp(28px, 2.8vw, 36px)). Only one `text-display` on the page. |
 | ~~3~~ | Landing | **DONE (Nihar, 13 Nov).** The invented sample is replaced by the real NVIDIA rows from `LANDING_SPEC §6.1` — revenue, cost of sales, R&D and SG&A, FY2022–FY2026, US$ millions, as filed. Each carries its five-year run, its statement and SEC EDGAR; the head names company, ticker, periods and unit. Value per share is NOT among them: on a named company it reads as a verdict. The selected row also lost its pink wash and its red figure — a figure is always ink (DESIGN.md C16). | 4 rows, 4 sources. |
 | ~~4~~ | Landing | **DONE (Nihar, 13 Nov).** Checked: the line is Carveth Read, *Logic: Deductive and Inductive* (1898), ch. 22, and the Keynes attribution is spurious (Oxford Reference: "often wrongly attributed"). The page was also printing a third wording that was neither Read's nor the usual Keynes variant, so the words are now Read's own. Set at 20px, not 38px. No page number cited: sources disagree (351/352/272) and a page nobody here has opened is not a source. | 1 quote, 1 source. |
 | ~~5~~ | Landing | **DONE.** The hero is `min-h-[min(100svh,900px)]`; every other Block is sized by its content. `100svh` is what stops the hero jumping as a phone's browser chrome slides away. | was `min-h-screen` on 9 Blocks. |

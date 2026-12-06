@@ -31,7 +31,24 @@ import { Mark } from '../design/Mark';
 
 // Colours come from the one palette. They used to be six local constants at
 // the top of this file, and six more at the top of four of its neighbours.
-const { accent: RED, accentText: RED_TEXT, ink: INK, read: READ, muted: MUTED, line: LINE } = DARK;
+const {
+  accent: RED,
+  accentText: RED_TEXT,
+  ink: INK,
+  read: READ,
+  muted: MUTED,
+  line: LINE,
+  /* THE PALETTE'S GREEN, NOT A SECOND ONE. The day's move was painted
+     with a green of its own here, a shade off the palette's -- two greens
+     for one job, which is the drift the palette check exists to stop. */
+  positive: GREEN,
+  /* THE DARK QUIET, NOT PAPER'S. The ISIN line below was set in the PAPER
+     palette's quiet, on the dark page: 3.47:1 at 10px, under the 4.5 floor.
+     This one is 5.03. */
+  quiet: QUIET,
+  /* A raised block beside other panels, which is what `panel` is for. */
+  panel: PANEL,
+} = DARK;
 
 const DISPLAY: React.CSSProperties = {
   fontFamily: TYPE.display,
@@ -190,7 +207,7 @@ export const DirectoryScreen: React.FC<DirectoryScreenProps> = ({
         <div className="text-center">
           <Eyebrow centred>01 &middot; Search</Eyebrow>
           <h1
-            className="text-[36px] sm:text-[48px] lg:text-[62px] mx-auto max-w-[26ch]"
+            className="text-title mx-auto max-w-[26ch]"
             style={{ ...DISPLAY, color: INK }}
           >
             Value any listed company
@@ -326,7 +343,7 @@ export const DirectoryScreen: React.FC<DirectoryScreenProps> = ({
           <div className="text-center">
             <Eyebrow centred>02 &middot; Built by hand</Eyebrow>
             <h2
-              className="text-[30px] sm:text-[40px] lg:text-[52px] mx-auto max-w-[28ch]"
+              className="text-title mx-auto max-w-[28ch]"
               style={{ ...DISPLAY, color: INK }}
             >
               The analyst&rsquo;s own models
@@ -370,7 +387,7 @@ export const DirectoryScreen: React.FC<DirectoryScreenProps> = ({
                     event.preventDefault();
                     onSelectCompany(comp.ticker);
                   }}
-                  className="group cursor-pointer transition-colors p-7 lg:p-8 flex flex-col justify-between border hover:border-[#4A4740] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2F0EA]"
+                  className="group cursor-pointer transition-colors p-7 lg:p-8 flex flex-col justify-between border hover:border-line-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2F0EA]"
                   style={{ background: '#111114', borderColor: LINE }}
                 >
                   <div>
@@ -399,10 +416,13 @@ export const DirectoryScreen: React.FC<DirectoryScreenProps> = ({
                         </div>
                         <div
                           className="font-figure text-[12px] tracking-[0.06em] mt-1"
-                          style={{ color: comp.priceChangePct >= 0 ? '#4E9E7A' : RED_TEXT }}
+                          style={{
+                            color:
+                              comp.priceChangePct > 0 ? GREEN : comp.priceChangePct < 0 ? RED_TEXT : MUTED,
+                          }}
                         >
-                          {comp.priceChangePct >= 0 ? '+' : ''}
-                          {comp.priceChangePct}%
+                          {comp.priceChangePct > 0 ? '+' : comp.priceChangePct < 0 ? '−' : ''}
+                          {Math.abs(comp.priceChangePct)}%
                         </div>
                       </div>
                     </div>
@@ -470,7 +490,7 @@ export const DirectoryScreen: React.FC<DirectoryScreenProps> = ({
                   )}
 
                   <div className="pt-5 mt-6 border-t" style={{ borderColor: LINE }}>
-                    <div className="font-figure text-[10px] tracking-[0.1em] mb-3" style={{ color: '#6B6759' }}>
+                    <div className="font-figure text-[10px] tracking-[0.1em] mb-3" style={{ color: QUIET }}>
                       ISIN {comp.isin}
                     </div>
                     <span
@@ -492,7 +512,7 @@ export const DirectoryScreen: React.FC<DirectoryScreenProps> = ({
                 anyone on webmail. */}
             <div
               className="p-7 lg:p-8 border flex flex-col justify-center"
-              style={{ borderColor: LINE, background: '#0E0E11' }}
+              style={{ borderColor: LINE, background: PANEL }}
             >
               <div className="font-figure text-[11px] uppercase tracking-[0.18em] mb-4" style={{ color: RED_TEXT }}>
                 Not on the shelf

@@ -40,7 +40,7 @@ export function TerminalReliancePanel({
       {/* The split, as one bar. A picture of a ratio, not a number to read off. */}
       <div className="mb-2 flex h-7 w-full overflow-hidden border hairline-border">
         <div
-          className="bg-[#2A2A30] flex items-center justify-center"
+          className="bg-line flex items-center justify-center"
           style={{ width: `${100 - bar}%` }}
           title="the modelled years"
         >
@@ -51,7 +51,7 @@ export function TerminalReliancePanel({
           )}
         </div>
         <div
-          className={`flex items-center justify-center ${reliance.unusual ? 'bg-[#8B1E1E]' : 'bg-[#5C4415]'}`}
+          className={`flex items-center justify-center ${reliance.unusual ? 'bg-accent' : 'bg-amber-line'}`}
           style={{ width: `${bar}%` }}
           title="beyond the forecast"
         >

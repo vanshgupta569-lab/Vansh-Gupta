@@ -91,6 +91,30 @@ export const DARK = {
   positiveFill: '#12211A',
   /** One amber, for a warning that is a fact rather than a judgement. */
   amber: '#C79A2E',
+  /**
+   * NAMED FOR THE JOB (Nihar, 5 December 2026). These three were written
+   * out by hand inside components, so the palette could be adjusted and
+   * they would not follow it. Each is here because it does a job no other
+   * token does; the hand-mixed colours that merely RESTATED a token were
+   * pointed at that token instead, in the same change.
+   *
+   * The ground of a warning notice. Mirrors `positiveFill`, and every
+   * text token clears 4.5:1 on it, so it is a ground in the contract
+   * below rather than a decorative fill.
+   */
+  amberFill: '#1A1207',
+  /**
+   * The hairline of that notice, and the filled share of a value that
+   * sits beyond the forecast window. A FILL, not a ground: only `ink`
+   * may be printed on it (8.04), where `muted` would be 3.62.
+   */
+  amberLine: '#5C4415',
+  /**
+   * The hairline of a card under the pointer. Brighter than `line` so
+   * the card answers the pointer, and dimmer than `lineControl`,
+   * because a card is not a control and 3:1 is not asked of it.
+   */
+  lineHover: '#4A4740',
 } as const;
 
 /** The reading screens: Margin Notes, and the explainer pages under /learn/. */
@@ -222,6 +246,18 @@ export const SIZE = {
 /** A hero figure is the title size, in the figure face. Not a separate step. */
 export const HERO_FIGURE_SIZE = SIZE.title;
 
+/**
+ * THE NIGHT BEHIND THE HERO (Nihar, 5 December 2026). Four stops of one
+ * radial gradient, written out by hand in `landingPage.tsx` until now. It
+ * is the only place on the site where the ground is not one flat tone, and
+ * it is deliberate: the sky the particle object stands in cannot stop at
+ * the edge of the object. Named here so the palette owns it, centre first.
+ *
+ * Nothing is read against these. The hero's own words sit on the poster
+ * and the canvas above them, both measured by the browser sweep.
+ */
+export const NIGHT = ['#14141C', '#0E0E13', '#08080B', '#060608'] as const;
+
 /** The steps any screen may use, and the extra ones only the landing page may. */
 export const SIZE_STEPS_EVERYWHERE: (keyof typeof SIZE)[] = ['title', 'section', 'body', 'small', 'tile'];
 export const SIZE_STEPS_LANDING_ONLY: (keyof typeof SIZE)[] = ['lead', 'display'];
@@ -317,6 +353,10 @@ export const CSS_VARIABLES: Record<string, string> = {
   '--m-positive-line': DARK.positiveLine,
   '--m-positive-fill': DARK.positiveFill,
   '--m-amber': DARK.amber,
+  '--m-amber-fill': DARK.amberFill,
+  '--m-amber-line': DARK.amberLine,
+  '--m-line-hover': DARK.lineHover,
+  ...Object.fromEntries(NIGHT.map((c, i) => [`--m-night-${i + 1}`, c])),
   '--m-overlay': DARK.overlay,
   '--m-line-control': DARK.lineControl,
   '--m-scrim': DARK.scrim,
@@ -347,6 +387,47 @@ export const CSS_VARIABLES: Record<string, string> = {
 };
 
 // ---------------------------------------------------------------------------
+// THE COLOURS STILL WRITTEN OUT BY HAND, AND THE RATCHET ON THEM
+//
+// Nihar, 5 December 2026. Every colour a screen uses should arrive by name --
+// a `--m-*` custom property, a `text-ink` class, or a token imported from
+// this file -- so that adjusting the palette adjusts the screens. A hex typed
+// where it is used does not follow the palette, and on 5 December thirteen of
+// them were doing real work: a second green a shade off this file's own, the
+// paper palette's quiet set as 10px text on the dark page at 3.47:1, the four
+// stops of the hero's sky, and the warning notice's ground and hairline. Those
+// are now named colours above, or point at the token that already did the job.
+//
+// What is left is the legacy spellings the remapping block near the bottom of
+// `index.css` catches, and palette values restated inline. They are a debt,
+// not a licence: the check in `npm run verify` fails on ANY hex outside this
+// list, and fails if the count below grows. So a colour added from now on has
+// to come through the palette, and this list can only shrink.
+//
+// Comments are stripped before the count, so a comment may name a colour.
+export const LEGACY_HEX_SPELLINGS: readonly string[] = [
+  '#8A8A8F', // the warm grey the remap block points at --m-quiet
+  '#F2F0EA', // ink, restated
+  '#8B1E1E', // accent, restated
+  '#222228', // a grey the remap block points at --m-line
+  '#A1A1AA', // Tailwind's cool zinc, pointed at --m-read
+  '#0B0B0D', // page, restated
+  '#111114', // panel, restated
+  '#262521', // line, restated
+  '#D05E58', // accentText, restated
+  '#18181C', // a near-panel grey the remap block catches
+  '#C0453E', // a red the remap block points at --m-accent-text
+  '#A8A29A', // muted, restated
+  '#6E6E73', // a grey the remap block points at --m-quiet
+  '#6A1515', // a dark oxblood the remap block catches
+  '#C6C1B7', // read, restated
+  '#1C1110', // the figures screen's changed-cell wash, remapped to --m-panel
+];
+
+/** How many of those spellings are in `src/` today. It may fall, never rise. */
+export const LEGACY_HEX_COUNT = 696;
+
+// ---------------------------------------------------------------------------
 // THE CONTRAST CONTRACT
 //
 // Which tokens carry words, and on which grounds. This is what the verification
@@ -357,7 +438,7 @@ export const TEXT_ON_DARK: (keyof typeof DARK)[] = [
   'ink', 'read', 'muted', 'quiet', 'accentText', 'positive', 'amber',
 ];
 export const TEXT_ON_PAPER: (keyof typeof PAPER)[] = ['ink', 'read', 'quiet', 'accentText', 'accent'];
-export const DARK_GROUNDS: (keyof typeof DARK)[] = ['page', 'panel', 'overlay'];
+export const DARK_GROUNDS: (keyof typeof DARK)[] = ['page', 'panel', 'overlay', 'amberFill'];
 export const PAPER_GROUNDS: (keyof typeof PAPER)[] = ['ground', 'panel'];
 
 /**

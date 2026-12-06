@@ -73,7 +73,7 @@ export function ValuationSection({
           what makes the column of panels a document with parts rather than a
           stack of cards. */}
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-4 sm:px-6">
-        <h3 className="font-serif text-[19px] sm:text-[21px] text-ink" data-section-title>
+        <h3 className="font-serif text-section text-ink" data-section-title>
           {title}
         </h3>
         {aside ? <span className="text-[13px] text-quiet">{aside}</span> : null}

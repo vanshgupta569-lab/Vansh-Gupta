@@ -603,8 +603,8 @@ export const FiguresEditor: React.FC<Props> = ({
           transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
         }
         .mg-cell::placeholder { color: ${DIM}; }
-        .mg-cell:hover { background: #17171B; border-color: ${LINE}; color: ${INK}; }
-        .mg-cell:focus { background: #131316; border-color: ${RED}; color: ${INK}; }
+        .mg-cell:hover { background: var(--m-overlay); border-color: ${LINE}; color: ${INK}; }
+        .mg-cell:focus { background: var(--m-panel); border-color: ${RED}; color: ${INK}; }
         .mg-cell.mg-dirty { color: ${INK}; border-bottom-color: ${RED}; }
         .mg-cellwrap { display: inline-flex; align-items: center; width: 100%; justify-content: flex-end; }
         /* The marker on a changed figure, and on a moved line. One small

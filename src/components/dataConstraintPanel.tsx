@@ -35,18 +35,18 @@ export function DataConstraintBanner({
   if (!shown.length) return null;
 
   return (
-    <div className="bg-[#1A1207] border border-[#5C4415] p-4 px-5 mb-6">
+    <div className="bg-amber-fill border border-amber-line p-4 px-5 mb-6">
       <div className="flex items-start gap-3">
-        <AlertTriangle className="w-4 h-4 text-[#C79A2E] mt-0.5 shrink-0" />
+        <AlertTriangle className="w-4 h-4 text-amber mt-0.5 shrink-0" />
         <div className="min-w-0">
-          <div className="font-figure text-[10px] text-[#C79A2E] uppercase tracking-widest mb-2">
+          <div className="font-figure text-[10px] text-amber uppercase tracking-widest mb-2">
             {shown.length === 1
               ? 'One figure this model needs is not published'
               : `${shown.length} figures this model needs are not published`}
           </div>
           <ul className="space-y-2">
             {shown.map((c) => (
-              <li key={c.code} className="text-[12px] leading-relaxed text-[#E6E1D6]">
+              <li key={c.code} className="text-[12px] leading-relaxed text-ink">
                 <span className="font-semibold">{c.label}.</span>{' '}
                 <span className="text-[#A1A1AA]">{c.effect}.</span>
               </li>
@@ -60,7 +60,7 @@ export function DataConstraintBanner({
               <button
                 type="button"
                 onClick={onSeeDetail}
-                className="ml-2 underline underline-offset-2 text-[#C79A2E] hover:text-[#F2F0EA] cursor-pointer"
+                className="ml-2 underline underline-offset-2 text-amber hover:text-ink cursor-pointer"
               >
                 See what each one does
               </button>

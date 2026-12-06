@@ -303,6 +303,18 @@ export const Figure: React.FC<FigureProps> = ({
 export interface PillProps {
   tone: 'positive' | 'negative' | 'neutral' | 'warn';
   children: React.ReactNode;
+  /**
+   * What kind of pill this is, published as `data-pill` so a check can tell
+   * the two kinds apart without matching on the words inside them.
+   *
+   * It exists because the rule about pill colour is now TWO rules pulling
+   * opposite ways (Nihar, 5 December 2026): the day's move carries its
+   * colour, and the premium and discount pills beside it must not. Nothing
+   * guarded either half until now, which is how the day's move went
+   * neutral on 16 November and coloured again on 5 December with no check
+   * noticing either time.
+   */
+  name?: string;
 }
 
 /**
@@ -312,7 +324,7 @@ export interface PillProps {
  * The negative tone is the oxblood, not a red borrowed from elsewhere. The site
  * has one red and this is it.
  */
-export const Pill: React.FC<PillProps> = ({ tone, children }) => {
+export const Pill: React.FC<PillProps> = ({ tone, children, name }) => {
   const tones: Record<PillProps['tone'], string> = {
     positive: 'text-positive border-positive-line bg-positive-fill',
     negative: 'text-accent-text border-accent/50 bg-accent/10',
@@ -321,6 +333,7 @@ export const Pill: React.FC<PillProps> = ({ tone, children }) => {
   };
   return (
     <span
+      data-pill={name}
       className={`${EYEBROW} shrink-0 whitespace-nowrap border px-2 py-[3px] font-semibold tabular-nums ${tones[tone]}`}
     >
       {children}

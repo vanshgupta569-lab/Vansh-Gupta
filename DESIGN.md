@@ -15,6 +15,10 @@ colors:
   positive-line: "#2F5C45"
   positive-fill: "#12211A"
   amber: "#C79A2E"
+  amber-fill: "#1A1207"
+  amber-line: "#5C4415"
+  line-hover: "#4A4740"
+  night: ["#14141C", "#0E0E13", "#08080B", "#060608"]
   paper: "#F2F0EA"
   paper-ink: "#16150F"
   paper-read: "#3A382F"
@@ -228,6 +232,25 @@ settled here rather than left to be rediscovered:
 The rest of that table settles contradictions between the specs rather than with
 this file, and `docs/VISUAL_BUILD_PLAN.md` is where they live.
 
+## Nihar's decisions of 5 December 2026
+
+The five the Impeccable review left open, decided together. Each is written
+out for a non-technical reader in `docs/FIVE_DECISIONS.md`, with what was
+done and what is still waiting on him.
+
+| | Decided | Where the rule now lives |
+|---|---|---|
+| **1** | The day's price change **keeps its colour**, and its sign. The premium and discount pills beside it stay plain. | "Colour On The Day's Move Rule" below, and a named exception in `docs/VISUAL_SYSTEM.md` |
+| **2** | The "Ways in" **"Planned" tags stay.** The list is out of date; a replacement is proposed and **the page is unchanged until he picks**. | `docs/FIVE_DECISIONS.md` section 2 |
+| **3** | **Cut the phone its own hero picture.** Done, 684x165, from the live field by `npm run poster:phone`. | `docs/LANDING_SPEC.md` section 4, which asked for it |
+| **4** | **Delete the dead heading sizes.** Twenty-three of them, not twelve. The closing line is a separate decision, still open. | "The Step Is Named, Not Spelled Rule" below |
+| **5** | **Name the hand-mixed colours for their jobs.** Four named, six folded onto colours that already did the job. | the Colors section below, and the palette rules |
+
+**And a standing rule, from the same day**: keep the code structured and
+clean at all times — no dead code, no leftover settings, no duplicate logic.
+It is in `PRODUCT.md`, because it is not only about design, and because
+every one of the three has already cost a session here.
+
 ## Colors
 
 A warm single ramp on each of two grounds, with one oxblood accent, one green and
@@ -255,6 +278,12 @@ one amber permitted as colour.
   its wash.
 - **Statement Amber** (`colors.amber`): a warning that is a fact rather than a
   judgement — a data constraint, a basis the filing will not support.
+  `amber-fill` is the ground of that notice and `amber-line` its hairline,
+  named on 5 December 2026 after being written out by hand inside the
+  component for as long as the notice had existed. The fill is a ground in
+  the contrast contract: every token that carries words clears 4.5:1 on it,
+  the worst being quiet at 4.73. `amber-line` is **not** a ground — only ink
+  may be printed on it, at 8.04, where muted would be 3.62.
 
 ### Neutral
 - **Page Black** (`colors.page`): the instrument ground, and the ground a metric
@@ -272,6 +301,13 @@ one amber permitted as colour.
   units, eyebrows. This is the floor, at 5.03:1 on the page and 4.82:1 on a panel.
   It absorbed a second grey that sat 0.9:1 away; two greys that close were not a
   hierarchy, and once both had to clear the floor there was no room for two.
+- **Hover Hairline** (`colors.line-hover`): the border of a card under the
+  pointer. Brighter than `line`, so the card answers the pointer; dimmer than
+  `line-control`, because a card is not a control and 3:1 is not asked of it.
+- **The Night** (`colors.night`): four stops of one radial gradient, centre
+  first, behind the landing hero. The only ground on the site that is not one
+  flat tone, and deliberate: the sky the particle object stands in cannot stop
+  at the edge of the object. Nothing is read against these.
 - **Paper, Paper Ink, Paper Read, Paper Quiet, Paper Line, Paper Read Oxblood**
   (`colors.paper*`): the reading ramp. The paper read-oxblood is a darker cut
   (5.77:1 on paper) and, unlike the dark ground, paper permits the deep oxblood
@@ -294,10 +330,38 @@ measurement is enforced by `npm run verify`.
 **The One Voice Rule.** One red, one green, one amber. A new state borrows an
 existing tone or goes grey; it does not introduce a hue.
 
+**Colour On The Day's Move Rule** (Nihar, 5 December 2026). The day's price
+change carries its sign in colour — the green when up, the oxblood when down —
+and keeps the sign as well, so a reader who cannot separate the two hues can
+still read which way it went. **The premium and discount pills beside it stay
+plain.** The two look alike and are not alike: a day's move is the market's own
+reported fact, and green-for-up is the convention every price source uses, while
+"Price 17.1% below" compares the price against a value this engine built, and
+colouring that is an opinion on a security wearing a style (`STUDIO_SPEC` §4.2,
+standing decision 6).
+
+This reverses the decision of 16 November 2026, which had made the day's move
+plain too. It is narrow on purpose, and `verify:dashboard` now asserts both
+halves from the computed colour — the day's move coloured and signed, the
+premium pills plain — because **nothing guarded either half before**, which is
+how the colour came off on 16 November and went back on on 5 December with no
+check noticing either time.
+
 **The Palette Lives In One File Rule.** `src/design/tokens.ts` is the source;
 `src/index.css` mirrors it as `--m-*` custom properties and `@theme` names them
 as `--color-*` utilities pointing at those properties, so there is no third copy
 to drift. A component that declares a palette hex of its own fails verification.
+
+**And may not mix one where it is used, either** (Nihar, 5 December 2026). The
+rule above caught `const WARN = '#1A1207'` at the top of a file and missed the
+same colour written in a `bg-[#1A1207]` class, an inline `style` or a template
+string — which is where thirteen of them were hiding, among them a second green
+a shade off the palette's on the screener, and the paper palette's quiet set as
+10px text on the dark page at **3.47:1**, under the floor and against the Two
+Grounds Rule above. `LEGACY_HEX_SPELLINGS` in tokens.ts now names every
+spelling still in `src/` and why each is tolerated, and `LEGACY_HEX_COUNT`
+records how many there are: **696**. Any hex outside the list fails, and so
+does a rise in the count, so the list can only shrink.
 
 **The No Browser Default Rule.** The scrollbar, the selection, the caret and the
 focus ring are palette colours. A default blue selection is the one colour on the
@@ -378,6 +442,24 @@ cannot be introduced by writing one.** `src/design/tokens.ts` exports the four a
 `SIZE` and `src/index.css` mirrors them as `--m-size-*`.
 
 ### Named Rules
+
+**The Step Is Named, Not Spelled Rule** (Nihar, 5 December 2026). A screen asks
+for a step by its name — `text-title`, `text-section`, `text-body`, `text-tile`,
+and `text-lead` and `text-display` on the landing page — not by writing a pixel
+size the remapping block then snaps onto a step.
+
+**And a responsive ladder whose breakpoints all land on the same step is not a
+ladder.** The landing page wrote twelve headings as
+`text-[28px] sm:text-[34px] lg:text-[44px]` and got one size at every width;
+the closing line, written as the largest type on the site at 70px, came out no
+bigger than a mid-page subhead. Looking for the pattern everywhere found
+**twenty-three**, not twelve — eleven more on the screener, the margin section,
+the methodology grid, the company header and a valuation section heading.
+Deleting them changed nothing a reader could see, which is exactly why nothing
+would have noticed them coming back, so `npm run verify` now resolves every
+ladder in `src/` through the stylesheet's own rules — read from `index.css`,
+never restated — and fails on any that collapses. Six real ladders remain and
+each resolves to more than one step.
 
 **The One Pairing Rule.** Newsreader for titles, Source Sans 3 for everything
 else. A screen that wants a third voice uses weight, colour or size from the

@@ -34,6 +34,10 @@ const DIST = path.join(REPO, 'dist');
 export const BUDGET = {
   threeChunkGzipKB: 180,
   posterKB: 60,
+  /** The phone poster, LANDING_SPEC section 4. Cut 5 December 2026. */
+  phonePosterKB: 20,
+  phonePosterWide: 684,
+  phonePosterTall: 165,
   lcpMs: 2500,
   cls: 0.1,
   tbtMs: 200,
@@ -138,6 +142,43 @@ else {
   const kb = fs.statSync(poster).size / 1024;
   if (kb > BUDGET.posterKB) fail(`the poster is ${kb.toFixed(1)}KB, over ${BUDGET.posterKB}KB`);
   else say(`hero-poster.webp: ${kb.toFixed(1)}KB (budget ${BUDGET.posterKB}KB)`);
+}
+
+// THE PHONE POSTER, AND ITS SHAPE AS WELL AS ITS WEIGHT (5 December 2026).
+//
+// LANDING_SPEC section 4 names two pictures and only the wide one existed, so
+// a phone was shown the wide one shrunk to fit: the whole word, small, in a
+// thin band. The size is read out of the file rather than trusted, because a
+// picture of the wrong shape is exactly the fault that was being fixed -- and
+// a 684x165 asset is what the markup reserves space for, so a different shape
+// would move the hero as it loads.
+const phone = path.join(DIST, 'hero-poster-phone.webp');
+if (!fs.existsSync(phone)) fail('dist/hero-poster-phone.webp is missing');
+else {
+  const bytes = fs.readFileSync(phone);
+  const kb = bytes.length / 1024;
+  // A WebP VP8X header carries the size as two 24-bit values, each one less
+  // than the dimension, at bytes 24 and 27.
+  const tag = bytes.toString('ascii', 12, 16);
+  const size =
+    tag === 'VP8X'
+      ? { w: 1 + bytes.readUIntLE(24, 3), h: 1 + bytes.readUIntLE(27, 3) }
+      : null;
+  if (kb > BUDGET.phonePosterKB) {
+    fail(`the phone poster is ${kb.toFixed(1)}KB, over ${BUDGET.phonePosterKB}KB`);
+  } else if (!size) {
+    fail(`the phone poster is a ${tag} WebP, whose size cannot be read here`);
+  } else if (size.w !== BUDGET.phonePosterWide || size.h !== BUDGET.phonePosterTall) {
+    fail(
+      `the phone poster is ${size.w}x${size.h}, not the ` +
+        `${BUDGET.phonePosterWide}x${BUDGET.phonePosterTall} the markup reserves`
+    );
+  } else {
+    say(
+      `hero-poster-phone.webp: ${size.w}x${size.h}, ${kb.toFixed(1)}KB ` +
+        `(budget ${BUDGET.phonePosterKB}KB)`
+    );
+  }
 }
 
 console.log('\n=== the landing page budgets: Lighthouse, desktop ===');

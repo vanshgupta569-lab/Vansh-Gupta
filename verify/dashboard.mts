@@ -2150,6 +2150,59 @@ async function checkValued(page: Page, label: string, source: any, symbol: strin
     }
   }
 
+  // ---- WHICH PILLS CARRY A COLOUR, AND WHICH MUST NOT
+  //
+  // Two rules pulling opposite ways, and until 5 December 2026 nothing
+  // guarded either. The day's move went neutral on 16 November and coloured
+  // again on 5 December, and no check noticed either time.
+  //
+  // The day's move (`data-pill="day-change"`) carries its sign in colour:
+  // the market's own reported fact, and green-for-up is what every price
+  // source does. The premium and discount pills (`data-pill="premium"`) must
+  // NOT: those compare the price against a value THIS engine built, and
+  // colouring one is an opinion on a security wearing a style
+  // (STUDIO_SPEC 4.2, standing decision 6).
+  //
+  // Read from the computed style, not the class attribute: the remapping
+  // rules in index.css match on class names and a lowercase spelling slips
+  // past them, which is how ten colours stayed wrong once before.
+  {
+    const T: any = await import(`file:///${REPO}/src/design/tokens.ts`);
+    const rgb = (hex: string) => {
+      const v = hex.replace('#', '');
+      return `rgb(${parseInt(v.slice(0, 2), 16)}, ${parseInt(v.slice(2, 4), 16)}, ${parseInt(v.slice(4, 6), 16)})`;
+    };
+    const UP = rgb(T.DARK.positive);
+    const DOWN = rgb(T.DARK.accentText);
+    const PLAIN = rgb(T.DARK.muted);
+    const pills: any[] = await page.evaluate(
+      `Array.from(document.querySelectorAll('[data-pill]')).map((p) => ({
+        name: p.getAttribute('data-pill'),
+        text: (p.textContent || '').trim(),
+        colour: getComputedStyle(p).color,
+      }))`
+    );
+    const days = pills.filter((p) => p.name === 'day-change');
+    const premiums = pills.filter((p) => p.name === 'premium');
+    if (!days.length) fail("the day's move", 'a pill carrying it', '(no [data-pill=day-change] on the page)');
+    for (const p of days) {
+      const up = p.text.startsWith('+');
+      const down = p.text.startsWith(String.fromCharCode(0x2212)) || p.text.startsWith('-');
+      const want = up ? UP : down ? DOWN : PLAIN;
+      const which = up ? 'the green' : down ? 'the oxblood' : 'plain, at nil';
+      if (p.colour === want) ok(`the day's move ${p.text} is ${which}`);
+      else fail(`the day's move ${p.text}`, `${which}, ${want}`, p.colour);
+      if (!up && !down && p.text !== '0%') {
+        fail(`the day's move ${p.text}`, 'a sign, whatever the colour does', '(no + or minus)');
+      }
+    }
+    if (!premiums.length) ok('no premium or discount pill on this screen');
+    for (const p of premiums) {
+      if (p.colour === PLAIN) ok(`"${p.text}" is plain, as a computed comparison must be`);
+      else fail(`"${p.text}"`, `plain, ${PLAIN}`, p.colour);
+    }
+  }
+
   // ---- the full working: both terminal methods, line by line
   await page.getByRole('button', { name: /^dcf model$/i }).click();
   await page.getByText('Method one — growing forever').waitFor({ timeout: 30_000 });

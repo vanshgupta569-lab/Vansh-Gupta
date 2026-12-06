@@ -87,7 +87,7 @@ export const MethodologyGrid: React.FC<MethodologyGridProps> = ({ onSelectStep }
         </div>
 
         <h2
-          className="text-[34px] sm:text-[46px] lg:text-[60px] mb-16 lg:mb-20 max-w-[18ch]"
+          className="text-title mb-16 lg:mb-20 max-w-[18ch]"
           style={{
             color: '#F2F0EA',
             fontFamily: TYPE.body,
@@ -166,7 +166,7 @@ export const MethodologyGrid: React.FC<MethodologyGridProps> = ({ onSelectStep }
                     </div>
 
                     <p
-                      className="text-[16px] lg:text-[17px] leading-[1.6] max-w-[62ch]"
+                      className="text-body leading-[1.6] max-w-[62ch]"
                       style={{ color: '#C6C1B7' }}
                     >
                       {step.line}
@@ -191,7 +191,7 @@ export const MethodologyGrid: React.FC<MethodologyGridProps> = ({ onSelectStep }
               corner of a large empty box, which reads as a layout that ran
               out rather than a pull quote. */}
           <blockquote
-            className="font-serif text-[26px] sm:text-[36px] lg:text-[44px] italic leading-[1.26] max-w-[20ch]"
+            className="font-serif text-title italic leading-[1.26] max-w-[20ch]"
             style={{ color: '#F2F0EA', letterSpacing: '-0.018em' }}
           >
             &ldquo;I would rather be vaguely right than precisely wrong.&rdquo;

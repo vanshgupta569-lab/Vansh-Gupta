@@ -21,6 +21,38 @@ Marginalia · site-wide visual layer · v1.0 · 29 October 2026 · sits beneath 
 5. Spectacle and depth are rationed to the landing hero, so product screens feel like a calm, dense instrument and never like a trading or crypto app.
 Avoid: neon or glow; red/green flashing prices; live tickers; mesh or animated gradients; glassmorphism cards; rounded cards and pills; emoji; stock photos; 3D on data screens; more than one primary button per screen; uppercase tracked labels; cool greys; a third typeface; count-up on product screens; any element that exists only to look busy.
 
+**THE ONE NAMED EXCEPTION TO "red/green flashing prices" — the day's move.**
+Nihar's decision, 5 December 2026.
+
+The day's price change is printed with its sign in colour: the palette's green
+when the shares are up, the oxblood when they are down. The Avoid line above is
+about a screen that *flashes* — a price cell that lights up on every tick, telling
+a reader what to feel several times a minute. This is one still figure, read
+once, reporting a fact the market published. Green-for-up is the convention
+every price source uses, and a reader who has to decode which way a number went
+is being made to work for no reason.
+
+What the exception does **not** reach, each of which is checked:
+
+- **The premium and discount pills beside it stay plain.** "Price 17.1% below"
+  compares the price against a value this engine built. That is a comparison we
+  made, not a fact the market reported, and colouring it is an opinion on a
+  security wearing a style (§4.2 of `STUDIO_SPEC`, standing decision 6).
+- **The sign stays, whatever the colour does.** A reader who cannot separate the
+  two hues reads the + or the −.
+- **Nothing flashes, and nothing re-colours under the reader.** The figure is
+  painted once with the quote it was read from. No tick animation, no flash on
+  change — §4 of this document still forbids motion on a number that is on
+  screen.
+- **It is the day's move and nothing else.** No other figure on the site takes a
+  colour from its sign. `verify:dashboard` reads the computed colour of every
+  pill on the valuation screen and fails if a premium pill is coloured or the
+  day's move is not.
+
+It reverses the decision of 16 November 2026, which had made this pill plain.
+Both decisions are recorded, because a reversal that erases what it reversed
+leaves the next reader to rediscover the argument.
+
 **THE ONE NAMED EXCEPTION TO "live tickers" — the company Overview's
 headlines.** Nihar's decision, 29 November 2026.
 

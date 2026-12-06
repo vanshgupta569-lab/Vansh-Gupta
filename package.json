@@ -18,6 +18,7 @@
     "verify:dashboard": "tsx verify/dashboard.mts",
     "verify:indices": "tsx verify/fetch-indices.mts",
     "verify:landing": "tsx verify/landing.mts",
+    "poster:phone": "tsx scripts/buildHeroPoster.mts",
     "verify:routes": "tsx verify/routes.mts",
     "verify:search": "tsx verify/searchRanking.mts",
     "verify:chart": "tsx verify/priceChartLocal.mts",

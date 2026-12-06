@@ -105,6 +105,40 @@ nowhere better to put them and each is cheap:
   job 8.2 the seven type steps in `SIZE` are compared with `--m-size-*`, and
   the hero figure must be the title step; since job 8.3 the motion tokens
   (`--m-ease-*`, `--m-dur-*`) are part of the same mirror.
+
+  **Since 5 December 2026 a component may not mix a colour where it is used,
+  either.** The arm above reads a `const` at the top of a file and found
+  nothing, while thirteen colours sat in `bg-[#1A1207]` classes, inline
+  `style` objects and a template string inside a `<style>` block — among them
+  a second green a shade off the palette's on the screener and the PAPER
+  palette's quiet grey set as 10px text on the DARK page, at 3.47:1 against a
+  4.5 floor. The rule is an allow-list that can only shrink:
+  `LEGACY_HEX_SPELLINGS` names every spelling still in `src/` and why each is
+  tolerated, `LEGACY_HEX_COUNT` records how many there are, and the run fails
+  on any hex outside the list, on a rise in the count, and on a fall (which
+  asks for the count to be lowered, so the debt is paid rather than
+  forgotten). Comments are stripped first, so a comment may still name a
+  colour.
+
+  **The first wording of that rule could not fail**, and is worth recording:
+  it allowed any hex the stylesheet already knew. Naming a colour in `:root`
+  is the whole point of naming it, so the moment it was named, writing it out
+  by hand became legal again — and breaking the warning notice on purpose was
+  reported as clean. `amberFill` also joins `DARK_GROUNDS`, so every token
+  that carries words is measured on it too: 38 text-and-ground pairs now,
+  worst 4.73 (quiet on the warning ground).
+
+  **And a responsive type ladder whose breakpoints all land on one step is a
+  setting that does nothing.** The landing page wrote twelve headings as
+  `text-[28px] sm:text-[34px] lg:text-[44px]`, all three of which the
+  remapping block snapped onto the title step, so the closing line — written
+  as the largest type on the site — rendered no larger than a mid-page subhead.
+  Searching all of `src/` found **twenty-three**, not twelve. The arm resolves
+  every `text-[Npx]` through the stylesheet's own rules, **read from
+  `index.css` rather than restated here** (so there is no second copy to go
+  stale), takes the later rule as the cascade does, and fails on any ladder
+  whose rungs agree. Six ladders remain and each resolves to more than one
+  step, so the arm is measuring something real.
 - **motion runs on the tokens** (build step 8, job 8.3). Every source file
   under `src/` except the tokens is scanned, comments removed, for
   `transition: all`, for a duration, delay or curve written out instead of

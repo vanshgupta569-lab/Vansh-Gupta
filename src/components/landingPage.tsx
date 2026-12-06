@@ -34,13 +34,16 @@ const ParticleField = lazy(() => import('./particleField'));
 /* The still the page paints first, and the largest thing it paints: the
    wordmark as the particle field draws it, captured once (≤ 60KB). */
 const HERO_POSTER = '/hero-poster.webp';
+/* THE PHONE'S OWN PICTURE (LANDING_SPEC 4; Nihar, 5 December 2026). Cut by
+   `npm run poster:phone` from the live settled field, 684x165. */
+const HERO_POSTER_PHONE = '/hero-poster-phone.webp';
 import { MarginNotesSection } from './marginNotesSection';
 // The listings this build ships, so the coverage count never depends on a
 // request that can fail (2026-11-12).
 import INSTANT_LISTINGS, { INSTANT_LISTINGS_BUILT } from '../data/instantListings';
 import { coverageCount, coverageCountParts } from '../data/coverageCount';
 import { useSectionGlide } from './useSectionGlide';
-import { DARK, PAPER, TYPE } from '../design/tokens';
+import { DARK, NIGHT, PAPER, TYPE } from '../design/tokens';
 import { Mark } from '../design/Mark';
 import { featureById, statusLabel, claimFor, isShipped, CLAIMS, companyCountLabel } from '../data/featureRegister';
 import type { Feature } from '../data/featureRegister';
@@ -610,32 +613,43 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
         className="fixed inset-0 z-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(ellipse 130% 85% at 50% 10%, #14141C 0%, #0E0E13 40%, #08080B 78%, #060608 100%)',
+            `radial-gradient(ellipse 130% 85% at 50% 10%, ${NIGHT[0]} 0%, ${NIGHT[1]} 40%, ${NIGHT[2]} 78%, ${NIGHT[3]} 100%)`,
         }}
       />
-      <img
-        src={HERO_POSTER}
-        alt=""
-        aria-hidden="true"
-        data-hero-poster
-        data-hero-mode={heroMode}
-        width={1440}
-        height={900}
-        fetchPriority="high"
-        className="absolute inset-x-0 top-0 w-full h-screen object-contain object-top sm:object-cover sm:object-center z-[4] pointer-events-none"
-        style={{
-          opacity: posterOn ? 1 : 0,
-          transition: 'opacity var(--m-dur-reveal) var(--m-ease-enter)',
-          /* THE POSTER'S OWN GROUND IS LIGHTER THAN THE PAGE, so where it
-             is contained rather than covering -- phone widths, so the whole
-             wordmark survives -- it ended on a hard horizontal edge partway
-             down the screen. Faded out instead, so the hero reads as one
-             ground. Cosmetic: the real fix is the second poster asset that
-             LANDING_SPEC 4 specifies and nobody has cut yet. */
-          WebkitMaskImage: 'linear-gradient(to bottom, #000 0%, #000 62%, transparent 94%)',
-          maskImage: 'linear-gradient(to bottom, #000 0%, #000 62%, transparent 94%)',
-        }}
-      />
+      {/* TWO PICTURES, ONE FOR EACH SHAPE OF SCREEN (LANDING_SPEC 4; Nihar,
+          5 December 2026). The wide one is cut for a landscape window. A phone
+          used to be shown that same picture contained inside the hero, so the
+          whole word arrived small in a thin band -- and before 13 November it
+          was shown it cropped, which kept 29% of the width and left the name
+          reading "rgina".
+
+          The phone picture is the word at the width of the screen, in a band
+          its own shape, so the element box IS the picture and nothing is
+          cropped or letterboxed. `display: contents` on the <picture> keeps it
+          out of the layout entirely, so the <img> still positions against the
+          hero as it did.
+
+          The two masks are in `index.css`, because the band and the full-bleed
+          picture need different ones and an inline style cannot hold a media
+          query. */}
+      <picture className="contents">
+        <source media="(max-width: 640px)" srcSet={HERO_POSTER_PHONE} width={684} height={165} />
+        <img
+          src={HERO_POSTER}
+          alt=""
+          aria-hidden="true"
+          data-hero-poster
+          data-hero-mode={heroMode}
+          width={1440}
+          height={900}
+          fetchPriority="high"
+          className="absolute inset-x-0 top-0 w-full aspect-[684/165] object-cover object-top sm:aspect-auto sm:h-screen sm:object-center z-[4] pointer-events-none"
+          style={{
+            opacity: posterOn ? 1 : 0,
+            transition: 'opacity var(--m-dur-reveal) var(--m-ease-enter)',
+          }}
+        />
+      </picture>
       {fieldOn && (
         <Suspense fallback={null}>
           <ParticleField
@@ -742,7 +756,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
         {/* 01 — what you can do */}
         <Block id="routes" side="right">
           <Eyebrow n="01">What you can do</Eyebrow>
-          <h2 className="text-[28px] sm:text-[34px] lg:text-[42px] mb-8" style={{ ...DISPLAY, color: INK }}>
+          <h2 className="text-title mb-8" style={{ ...DISPLAY, color: INK }}>
             Ways in
             <Mark />
           </h2>
@@ -785,7 +799,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
         {/* 02 — the filings arrive */}
         <Block id="filings" side="left">
           <Eyebrow n="02">Where the numbers come from</Eyebrow>
-          <h2 className="text-[28px] sm:text-[34px] lg:text-[44px]" style={{ ...DISPLAY, color: INK }}>
+          <h2 className="text-title" style={{ ...DISPLAY, color: INK }}>
             Five years of accounts, exactly as filed
             <Mark />
           </h2>
@@ -807,7 +821,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
         {/* 03 — the forecast is built */}
         <Block id="forecast" side="right">
           <Eyebrow n="03">The forecast</Eyebrow>
-          <h2 className="text-[28px] sm:text-[34px] lg:text-[44px]" style={{ ...DISPLAY, color: INK }}>
+          <h2 className="text-title" style={{ ...DISPLAY, color: INK }}>
             Every forecast line is one assumption you can move
             <Mark />
           </h2>
@@ -828,7 +842,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
         {/* 04 — profit becomes cash */}
         <Block id="cash" side="left">
           <Eyebrow n="04">Profit becomes cash</Eyebrow>
-          <h2 className="text-[28px] sm:text-[34px] lg:text-[44px]" style={{ ...DISPLAY, color: INK }}>
+          <h2 className="text-title" style={{ ...DISPLAY, color: INK }}>
             Profit and cash are not the same number
             <Mark />
           </h2>
@@ -851,7 +865,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
         {/* 05 — the discount */}
         <Block id="discount" side="right">
           <Eyebrow n="05">What it is worth today</Eyebrow>
-          <h2 className="text-[28px] sm:text-[34px] lg:text-[44px]" style={{ ...DISPLAY, color: INK }}>
+          <h2 className="text-title" style={{ ...DISPLAY, color: INK }}>
             Every future year, collapsed into one number
             <Mark />
           </h2>
@@ -873,7 +887,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
         {/* 06 — three approaches */}
         <Block id="answers" side="left">
           <Eyebrow n="06">Three approaches</Eyebrow>
-          <h2 className="text-[28px] sm:text-[34px] lg:text-[44px]" style={{ ...DISPLAY, color: INK }}>
+          <h2 className="text-title" style={{ ...DISPLAY, color: INK }}>
             They do not agree, and they are not supposed to
             <Mark />
           </h2>
@@ -901,7 +915,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
         {/* 07 — edit it, then take it away */}
         <Block id="workbench" side="right">
           <Eyebrow n="07">The model is yours</Eyebrow>
-          <h2 className="text-[28px] sm:text-[34px] lg:text-[44px]" style={{ ...DISPLAY, color: INK }}>
+          <h2 className="text-title" style={{ ...DISPLAY, color: INK }}>
             Change anything on the page, then take the model with you
             <Mark />
           </h2>
@@ -924,7 +938,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
         {/* 08 — what is being built, said as a plan and not as a claim */}
         <Block id="beyond" side="left">
           <Eyebrow n="08">Being built next</Eyebrow>
-          <h2 className="text-[28px] sm:text-[34px] lg:text-[42px] mb-8" style={{ ...DISPLAY, color: INK }}>
+          <h2 className="text-title mb-8" style={{ ...DISPLAY, color: INK }}>
             Three more things, and where each one has got to
             <Mark />
           </h2>
@@ -1099,7 +1113,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
                       one number in four sat still. It counts to the rounded
                       figure it prints, from `coverageCountParts`, so there is
                       no second rounding rule to drift. */}
-                  <div className="font-figure text-[44px] lg:text-[62px] leading-none" style={{ color: PAPER.ink }}>
+                  <div className="font-figure text-hero leading-none" style={{ color: PAPER.ink }}>
                     <CountUp to={s.to} suffix={s.suffix} />
                   </div>
                   {/* SENTENCE CASE, NOT TRACKED CAPITALS. Uppercase tracked
@@ -1177,7 +1191,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
                 10 &middot; In the margin
               </p>
               <h2
-                className="text-[26px] sm:text-[34px] lg:text-[46px] mb-10 lg:mb-14 max-w-[18ch]"
+                className="text-title mb-10 lg:mb-14 max-w-[18ch]"
                 style={{ ...DISPLAY, color: PAPER.ink }}
               >
                 Every figure has a source
@@ -1216,7 +1230,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
                             {item.label}
                           </span>
                           <span
-                            className="font-figure text-[19px] lg:text-[22px] tabular-nums"
+                            className="font-figure text-section tabular-nums"
                             /* A FIGURE IS ALWAYS INK (DESIGN.md C16). A filed
                                number printed in the accent reads as a flag on
                                the number itself. */
@@ -1284,7 +1298,7 @@ export const LandingPage: React.FC<LandingProps> = ({ onOpenCompany, onScrollTo,
           }}
         >
           <div className="max-w-[1380px] mx-auto px-6 sm:px-10 lg:px-16 py-24 lg:py-32 flex flex-col items-center text-center">
-            <h2 className="text-[38px] sm:text-[54px] lg:text-[70px]" style={{ ...DISPLAY, color: INK }}>
+            <h2 className="text-title" style={{ ...DISPLAY, color: INK }}>
               Open a company
               <Mark />
             </h2>
