@@ -19,6 +19,31 @@ rethink the layout, not a cost to accept.
 
 ---
 
+## Before you start
+
+- **Nihar is not a programmer.** Every report to him is in plain language. If a
+  technical word is needed, say what it means the first time; otherwise leave it
+  out.
+- **Read these first, every session:** `PRODUCT.md`, `DESIGN.md`,
+  `docs/VISUAL_SYSTEM.md`, `KNOWN_ISSUES.md`, `docs/IMPECCABLE_LOG.md`. Specs live
+  in `docs/`; the decisions at the top of a spec govern it.
+- **Follow the build order in `docs/BUILD_ORDER.md` strictly** (from the Idea
+  Book). Only two things jump the queue: an error on the website, and work that
+  loses data by waiting. Anything else that looks urgent is raised with Nihar,
+  not started.
+- **Prove every fix by breaking it on purpose.** Break the fix, watch the check
+  fail, put the fix back, watch it pass, and report both runs. A check that has
+  only ever passed has proved nothing (see the traps below).
+- **Only true figures on the site.** Every number comes from a filing or from
+  the engine working on one. Nothing invented, nothing estimated to fill a gap,
+  no placeholder that could be read as real — no made-up testimonials, user
+  counts or accuracy claims. A missing figure says "not reported".
+- **Keep the code structured and clean:** no dead code, no leftover settings, no
+  duplicate logic. The rule and how it is applied are in `PRODUCT.md`, "Standing
+  Rules".
+
+---
+
 ## How a session runs
 
 - **One job per session.** Finish it. Do not start a second because the first
@@ -28,8 +53,11 @@ rethink the layout, not a cost to accept.
   row at zero. Report the numbers, not "all green".
 - **One commit.** The message says what changed, what was measured, and what was
   proved to fail without the fix.
-- **Push only when asked.** Never push on your own initiative. Say plainly that
-  the work is committed and not pushed.
+- **Commit and push at the end of every job** (Nihar's standing permission, 19
+  December 2026). Once every check passes, commit the job as one commit and push
+  to `main`; no need to ask each time. If a check fails, do not commit — report
+  it. Never commit the `.agent`, `.claude` or `.gemini` folders (they are in
+  `.gitignore`).
 - **Documentation-only jobs** (`docs/`, `ROADMAP.md`, `CLAUDE.md`, the other
   `.md` files) do not need the suite, because no verification reads them. Say so
   rather than running it or skipping it silently.
@@ -127,7 +155,7 @@ Changing one of these is a decision for Nihar, not a code change.
 - Never remove a verification check to make a run pass.
 - Never change a published default, threshold or refusal rule as a side effect of
   another job.
-- Never push, and never commit to `main` without being asked for the commit.
+- Never commit or push work whose checks have not all passed.
 
 ---
 
@@ -200,7 +228,10 @@ bridge, write "not reported" instead.
 | `KNOWN_ISSUES.md` | What this repository does incorrectly. |
 | `DATA_CONSTRAINTS.md` | What the sources do not publish. |
 | `CONVENTIONS.md`, `CONVENTIONS_AUDIT.md` | Modelling standards, and how the code measures against them. |
+| `PRODUCT.md` | Who the site is for, what it promises, and the standing rule on clean code. |
 | `DESIGN.md` | The design system. The first design principle above comes before all of it. |
+| `docs/VISUAL_SYSTEM.md` | The visual rules every screen follows. |
+| `docs/IMPECCABLE_LOG.md` | What the design review changed on each screen, and the suggestions it made that break a rule here, kept for Nihar to decide. |
 | `verify/README.md` | What each check in the harness does. |
 
 **Where `ROADMAP.md` and the two `docs/` files disagree, the `docs/` files are

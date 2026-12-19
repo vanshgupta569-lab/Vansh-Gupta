@@ -11,3 +11,8 @@ coverage/
 .impeccable/hook.cache.json
 .sec-bulk/
 .break-backup
+
+# AI tool folders: tool installs and per-machine settings, not project files.
+.agent/
+.claude/
+.gemini/
