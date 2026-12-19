@@ -158,16 +158,10 @@ export default function App() {
   // Companies fetched and modelled on demand this session. They sit alongside
   // the curated ones and are discarded on refresh — nothing is stored.
   const [loadedCompanies, setLoadedCompanies] = useState<Record<string, CompanyData>>({});
-  // `payload` on this state is the FIGURES ARRIVING WHILE THE READER WAITS.
-  // The loading screen shows one myth-versus-fact card drawn from the
-  // company's own filings, so it needs them as soon as they land rather than
-  // when the screen after it opens — which on a fast fetch is nearly five
-  // seconds later, because the build stages are held on screen deliberately.
   const lookupToken = useRef(0);
   const [lookupState, setLookupState] = useState<{
     loading: boolean;
     error: string | null;
-    payload?: any;
     /** When the build started and when its filings arrived (job 9.3). */
     startedAt?: number;
     doneAt?: number;
@@ -329,10 +323,10 @@ export default function App() {
         }),
       ]).finally(() => window.clearTimeout(giveUp));
       if (cancelled()) return;
-      // Handed to the loading screen BEFORE the hold below, so the card it is
-      // showing becomes this company's card while the reader is still
-      // watching rather than a moment after they have left.
-      setLookupState({ loading: true, error: null, payload: fetched, startedAt, doneAt: Date.now() });
+      // Told to the loading screen BEFORE the hold below, so it can show the
+      // card's reason at once and mark the filings as read while the reader
+      // is still watching.
+      setLookupState({ loading: true, error: null, startedAt, doneAt: Date.now() });
       await settle();
       if (cancelled()) return;
       setPayload(fetched);
@@ -633,7 +627,6 @@ export default function App() {
           vanishing with the screen that started it. */}
       <BuildPipeline
         active={lookupState.loading}
-        payload={lookupState.payload}
         startedAt={lookupState.startedAt}
         doneAt={lookupState.doneAt}
         failure={lookupState.failure}

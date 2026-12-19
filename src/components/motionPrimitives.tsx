@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, animate, AnimatePresence, useInView } from 'motion/react';
-import { pickMythFactCard, type MythFactChoice } from '../data/mythFactMatch';
-import { Hint, HINT_STYLES } from './figuresHint';
+import { pickLoadingCard, LOADING_CARD_LABEL } from '../data/loadingCards';
 import { EYEBROW, LABEL, BODY, UI } from './instrument';
 import { LOADING } from '../data/loadingTimeline';
 
@@ -168,29 +167,25 @@ const STAGES = ['Reading the filings', 'Checking the filed statements'];
  *
  *   - for the first second, only a 2px rule under the header; a build done
  *     inside it never opens the modal, so a cached answer is not a flash;
- *   - at one second the modal opens, with the belief of one myth-versus-fact
- *     card; its correction follows 2.2 seconds later, or at once if the
- *     filings arrive first, and the screen holds until it has been up 1.2
- *     seconds — scheduled once, never restarted;
+ *   - at one second the modal opens, with the statement of one card
+ *     (`src/data/loadingCards.ts`); its reason follows 2.2 seconds later, or
+ *     at once if the filings arrive first, and the screen holds until the
+ *     reason has been up 1.2 seconds — scheduled once, never restarted;
  *   - "Taking longer than usual." at 15 seconds;
  *   - Cancel and Esc from the first millisecond.
  *
- * `payload` is this company's filed statements, null until the fetch comes
- * back. Before it lands the card is one whose own condition is only that
- * there is a company; when it lands, the card this company's figures earn
- * (`pickMythFactCard`), but only while the belief is still alone — the
- * correction a reader is reading is never pulled out from under them.
+ * The card is chosen from when the build started, so it is the same card for
+ * the whole wait and never changes under a reader.
  */
 export const BuildPipeline: React.FC<{
   active: boolean;
-  payload?: any;
   startedAt?: number;
   doneAt?: number;
   onCancel?: () => void;
   /** The build failed (§5.4): the screen stays up and says so. */
   failure?: { company: string; reason: string } | null;
   onRetry?: () => void;
-}> = ({ active, payload, startedAt, doneAt, onCancel, failure, onRetry }) => {
+}> = ({ active, startedAt, doneAt, onCancel, failure, onRetry }) => {
   // On screen while the build runs, and after it fails until the reader
   // chooses Try again or Back.
   const live = active || !!failure;
@@ -200,7 +195,7 @@ export const BuildPipeline: React.FC<{
   const [leaving, setLeaving] = useState(false);
   const modalRef = useRef(false);
   modalRef.current = modal;
-  const [beliefOnly, setBeliefOnly] = useState(true);
+  const [statementOnly, setStatementOnly] = useState(true);
   const [slow, setSlow] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -210,7 +205,7 @@ export const BuildPipeline: React.FC<{
       const reset = () => {
         setSeed(0);
         setModal(false);
-        setBeliefOnly(true);
+        setStatementOnly(true);
         setSlow(false);
         setLeaving(false);
       };
@@ -224,11 +219,11 @@ export const BuildPipeline: React.FC<{
     const at = (ms: number) => Math.max(0, t0 + ms - Date.now());
     setSeed(t0);
     const open = window.setTimeout(() => setModal(true), at(LOADING.modalAfterMs));
-    const fact = window.setTimeout(() => setBeliefOnly(false), at(LOADING.modalAfterMs + LOADING.beliefAloneMs));
+    const reason = window.setTimeout(() => setStatementOnly(false), at(LOADING.modalAfterMs + LOADING.statementAloneMs));
     const late = window.setTimeout(() => setSlow(true), at(LOADING.slowAfterMs));
     return () => {
       window.clearTimeout(open);
-      window.clearTimeout(fact);
+      window.clearTimeout(reason);
       window.clearTimeout(late);
     };
   }, [live, startedAt]);
@@ -238,9 +233,9 @@ export const BuildPipeline: React.FC<{
     if (failure) setModal(true);
   }, [failure]);
 
-  // The filings arrived before the correction was due: show it now.
+  // The filings arrived before the reason was due: show it now.
   useEffect(() => {
-    if (active && doneAt) setBeliefOnly(false);
+    if (active && doneAt) setStatementOnly(false);
   }, [active, doneAt]);
 
   // Esc cancels, from the first millisecond.
@@ -256,27 +251,12 @@ export const BuildPipeline: React.FC<{
     return () => window.removeEventListener('keydown', onKey);
   }, [live, onCancel]);
 
-  const hasFigures = Boolean(payload?.statements?.length);
-  const [choice, setChoice] = useState<MythFactChoice | null>(null);
-  useEffect(() => {
-    if (!active || !seed) {
-      setChoice(null);
-      return;
-    }
-    if (!beliefOnly && choice) return;
-    try {
-      setChoice(pickMythFactCard(hasFigures ? payload : { statements: [] }, seed));
-    } catch {
-      setChoice(null);
-    }
-  }, [active, seed, beliefOnly, hasFigures, payload]);
-
   if (!live && !leaving) return null;
 
   const completed = doneAt ? 1 : 0;
   const step = Math.min(completed + 1, STAGES.length);
   const fill = completed / STAGES.length;
-  const card = modal ? choice?.card ?? null : null;
+  const card = modal && active && seed ? pickLoadingCard(seed) : null;
   const Rule: React.FC<{ track: string; fillClass: string; height: string }> = ({ track, fillClass, height }) => (
     <div className={`${height} w-full ${track} overflow-hidden`} aria-hidden="true">
       <div
@@ -320,7 +300,6 @@ export const BuildPipeline: React.FC<{
         aria-label="Building the model"
         className="w-full max-w-[640px] max-h-[90vh] overflow-y-auto border border-line bg-panel px-6 pt-10 pb-6 sm:px-8"
       >
-        <style>{HINT_STYLES}</style>
         {/* One polite announcement per stage; the card is not announced. */}
         <div role="status" aria-live="polite">
           <div className="flex items-baseline justify-between gap-4">
@@ -337,13 +316,10 @@ export const BuildPipeline: React.FC<{
           </div>
         </div>
 
-        {/* THE CARD AREA IS A FIXED HEIGHT, so nothing moves when the
-            correction arrives (§5.1: 232px, 264px on a phone). */}
-        {/* A FLOOR, NOT A FIXED HEIGHT. At 264px the card reserved room for
-            type three steps larger than it now uses, so roughly 120px of it
-            was empty and the thing read as unfinished. A minimum rather than
-            a height still stops the modal jumping when the correction
-            appears, which is what the fixed height was really for. */}
+        {/* A FLOOR, NOT A FIXED HEIGHT. At a fixed 264px the card reserved
+            room for type three steps larger than it uses, and read as
+            unfinished. The no-jump rule is kept by the card itself: its reason
+            is laid out from the start, so nothing moves when it appears. */}
         <div data-build-card-area className="mt-5 min-h-[164px] sm:min-h-[148px] overflow-hidden" aria-live="off">
           {failure && (
             /* THE ERROR REPLACES THE CARD (§5.4), in the same fixed area. */
@@ -380,40 +356,30 @@ export const BuildPipeline: React.FC<{
             </div>
           )}
           {!failure && card && (
-            <div data-myth-card={card.id}>
-              {/* "Common myth", never "this company": a card is general
-                  education, not a finding about whoever is being looked at
-                  (standing decision 6). */}
-              {/* THE HIERARCHY WAS INVERTED AGAINST THE READING ORDER
-                  (Nihar, 29 November 2026). The myth is what a reader meets
-                  first and it was set like a heading -- serif, semibold, in
-                  quotation marks -- but at 20px in MUTED grey, while the
-                  correction under it was 36px in ink. So the eye landed on
-                  the answer and had to travel back up to find the question.
-                  That is the "small heading, big text" of the report.
-                  The belief is now plainly a quoted belief: body face, 15px,
-                  read colour. The correction is the statement: 24px, ink. */}
-              <div className="text-[13px] text-quiet mb-2">Common myth</div>
-              <p data-myth className="text-[15px] leading-[1.5] text-read">
-                &ldquo;{card.myth}&rdquo;
+            <div data-loading-card={card.id}>
+              {/* The label is about the card, never "this company": a card is
+                  general education, not a finding about whoever is being
+                  built (standing decision 6). */}
+              <div className="text-[13px] text-quiet mb-2">{LOADING_CARD_LABEL}</div>
+              <p
+                data-statement
+                className="font-display font-semibold leading-[1.18] text-ink"
+                style={{ fontSize: 'var(--m-size-tile)' }}
+              >
+                {card.statement}
               </p>
-              {!beliefOnly && (
-                <p
-                  data-fact
-                  className="mt-3 font-display font-semibold leading-[1.18] text-ink"
-                  style={{ fontSize: 'var(--m-size-tile)', animation: 'm-fade-in var(--m-dur-base) var(--m-ease-enter)' }}
-                >
-                  {card.fact}
-                  <Hint label="Why that is so">
-                    <p>{card.why}</p>
-                    <p className="mt-2 text-quiet">
-                      {choice?.matched
-                        ? `General education, not a verdict on anyone. This card is shown where the filings being read meet — ${card.showWhen}.`
-                        : 'General education, not a verdict on anyone. This card is written for any company, so no condition was tested.'}
-                    </p>
-                  </Hint>
-                </p>
-              )}
+              {/* THE REASON IS LAID OUT FROM THE START AND ONLY SHOWN LATER,
+                  so its arrival cannot move anything: the space it needs is
+                  already held, whatever the card and whatever the width. */}
+              <p
+                data-reason
+                data-shown={statementOnly ? undefined : 'true'}
+                aria-hidden={statementOnly ? true : undefined}
+                className={`mt-3 text-[15px] leading-[1.5] text-read ${statementOnly ? 'invisible' : ''}`}
+                style={statementOnly ? undefined : { animation: 'm-fade-in var(--m-dur-base) var(--m-ease-enter)' }}
+              >
+                {card.reason}
+              </p>
             </div>
           )}
         </div>

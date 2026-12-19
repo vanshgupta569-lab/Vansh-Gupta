@@ -20,9 +20,9 @@
 //   4. NOT SHOUT. The same sentence-case rule as everywhere else -- a
 //      failure is not more important for being in capitals.
 //
-// AND THE LOADING CARD, which is a state too: its two stages must not make
-// the modal jump, and the belief must not be set larger than the correction
-// (Nihar, 29 November 2026).
+// AND THE LOADING CARD, which is a state too: its two beats must not make the
+// modal jump, and the statement and its reason keep their 24px and 15px slots
+// (Nihar, 29 November and 19 December 2026).
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -244,9 +244,11 @@ async function openWith(routes: (ctx: BrowserContext) => Promise<void>, width = 
 
 // ---- 6. THE LOADING CARD -----------------------------------------------
 //
-// A state of its own, and the one Nihar reported: the belief was set larger
-// and greyer than the correction, and the card reserved 264px for type three
-// steps smaller, so a fifth of it was empty.
+// A state of its own. Two rules hold it (Nihar, 29 November and 19 December
+// 2026): the statement is set in the 24px ink slot and its reason in the 15px
+// slot under it, and the card does not jump when the reason appears. The
+// reason is measured hidden first and shown later, so a card that printed
+// both at once fails as well as one that moved.
 {
   const { ctx, page } = await openWith(async (c) => {
     await c.route('**/api/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
@@ -267,44 +269,54 @@ async function openWith(routes: (ctx: BrowserContext) => Promise<void>, width = 
     await page.waitForTimeout(500);
     page.getByRole('button', { name: /^build model$/i }).locator('visible=true').first().click({ timeout: 10_000 }).catch(() => {});
 
-    await page.waitForTimeout(1900);
-    const belief: any = await page.evaluate(`(() => {
+    const measure = `(() => {
       const area = document.querySelector('[data-build-card-area]');
-      const myth = document.querySelector('[data-myth]');
+      const card = document.querySelector('[data-loading-card]');
+      const statement = document.querySelector('[data-statement]');
+      const reason = document.querySelector('[data-reason]');
       return {
         h: area ? Math.round(area.getBoundingClientRect().height) : 0,
-        mythSize: myth ? parseFloat(getComputedStyle(myth).fontSize) : 0,
+        card: card ? Math.round(card.getBoundingClientRect().height) : 0,
+        statementSize: statement ? parseFloat(getComputedStyle(statement).fontSize) : 0,
+        reasonSize: reason ? parseFloat(getComputedStyle(reason).fontSize) : 0,
+        reasonShown: !!reason && reason.getClientRects().length > 0 && getComputedStyle(reason).visibility === 'visible',
         stages: ((document.querySelector('[role="dialog"]')?.innerText) || '').match(/Reading the filings/g)?.length || 0,
       };
-    })()`);
+    })()`;
+    await page.waitForTimeout(1900);
+    const before: any = await page.evaluate(measure);
     await page.waitForTimeout(2800);
-    const after: any = await page.evaluate(`(() => {
-      const area = document.querySelector('[data-build-card-area]');
-      const fact = document.querySelector('[data-fact]');
-      return {
-        h: area ? Math.round(area.getBoundingClientRect().height) : 0,
-        factSize: fact ? parseFloat(getComputedStyle(fact).fontSize) : 0,
-      };
-    })()`);
+    const after: any = await page.evaluate(measure);
 
-    if (!belief.h || !after.factSize) {
-      fail('the loading card: it never appeared, so none of it was measured');
+    if (!before.h || !before.statementSize || !after.reasonShown) {
+      fail('the loading card: it never appeared with its reason, so none of it was measured');
     } else {
-      if (after.h !== belief.h) {
-        fail(`the loading card: it is ${belief.h}px with the belief and ${after.h}px with the correction — the modal jumps`);
+      if (before.reasonShown) {
+        fail('the loading card: the reason is shown with the statement, not a beat after it');
       } else {
-        say(`the loading card: ${belief.h}px throughout, so it does not jump`);
+        say('the loading card: the statement first, its reason a beat later');
       }
-      if (belief.mythSize >= after.factSize) {
+      // THE CARD AS WELL AS THE AREA. The area has a floor, so a card that
+      // grows inside it reads as still while the guarantee is gone: on a
+      // longer card or a narrower screen the same growth moves the modal.
+      if (after.h !== before.h || after.card !== before.card) {
         fail(
-          `the loading card: the belief is ${belief.mythSize}px and the correction ${after.factSize}px — ` +
-            `the thing being corrected is set as large as the correction`
+          `the loading card: ${before.card}px (area ${before.h}px) with the statement and ${after.card}px ` +
+            `(area ${after.h}px) with the reason — the reason's space is not held, so the modal can jump`
         );
       } else {
-        say(`the loading card: the belief is ${belief.mythSize}px under a ${after.factSize}px correction`);
+        say(`the loading card: ${before.card}px in a ${before.h}px area throughout, so it does not jump`);
       }
-      if (belief.stages > 1) {
-        fail(`the loading card: the stage is named ${belief.stages} times in one card`);
+      if (before.statementSize !== 24 || after.reasonSize !== 15) {
+        fail(
+          `the loading card: the statement is ${before.statementSize}px and the reason ${after.reasonSize}px — ` +
+            'the approved slots are 24px and 15px'
+        );
+      } else {
+        say('the loading card: the statement 24px over a 15px reason');
+      }
+      if (before.stages > 1) {
+        fail(`the loading card: the stage is named ${before.stages} times in one card`);
       } else {
         say('the loading card: the stage is named once');
       }

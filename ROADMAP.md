@@ -937,6 +937,22 @@ which year has arrived, the revenue and profit figures as they land. The card
 half shipped on its own because it was what was asked for; this half is
 untouched and is a job of its own.
 
+**Changed on 2026-12-19: twenty general cards replace the sixty, and the card
+is no longer chosen from the company's figures.** Nihar approved twenty new
+cards, each one surprising-but-true statement in the 24px ink slot with a
+plain-English explanation of two to four sentences under it in the 15px slot,
+labelled "Sounds wrong, but true". The explanation follows the statement 2.2
+seconds later, as the correction followed the myth; its space is held from the
+start, so the card grows to fit it without moving when it appears.
+They came with no "show when" conditions, so every card is shown for any
+company. **This reverses the "drawn from that company's own data" half of the
+decision above**: writing a condition for each card would have put a
+judgement of mine on the screen that he had not approved. The copy of record is
+`docs/LOADING_CARDS.md`, compared with the site word for word on every run. The
+sixty cards, their CSV and their sixty conditions are deleted; the history
+keeps them. To match a card to the company again, each card needs a "show
+when" that Nihar approves.
+
 ### 19d. The first design principle — recorded, not scheduled
 
 > **At every point, on every screen, Marginalia must look modern, highly

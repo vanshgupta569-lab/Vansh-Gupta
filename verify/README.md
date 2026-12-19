@@ -1480,7 +1480,7 @@ under 44, Esc closes it with focus back on Menu.
 **A sixteenth is the loading screen's timeline and controls** (job 9.3,
 NAV_SEARCH §8 items 22–29): `src/data/loadingTimeline.ts` for every finishing
 time from 0 to 90 seconds in 50ms steps (no modal inside the first second;
-the modal at 1,000ms; the correction no later than belief + 2,200ms and up at
+the modal at 1,000ms; the card's reason no later than its statement + 2,200ms and up at
 least 1,200ms; no build held more than 1,200ms past finishing); a build
 answered at once never opening the modal; a held build reading "Step 1 of 2"
 with the fill at 0, no percentage, no counting seconds, a card area that
@@ -1545,17 +1545,22 @@ ticks, the range and overlay radios, the readout at rest and on Home.
 
 **One section at a time, for proofs.** `DASHBOARD_ONLY=hero,webgl,accent npm
 run verify:dashboard` runs only the named self-contained sections (motion,
-focus, bridge, features, hero, webgl, accent, lowend, notes, notfound, header, loading, company, palette, menu, condensed, loadingerror, chart) and stops, so a deliberate break
+focus, bridge, features, hero, webgl, accent, lowend, notes, notfound, header, loading, company, palette, menu, condensed, loadingerror, chart, slow) and stops, so a deliberate break
 is reported by the check it was made for. The run a commit quotes is the full
 one, without the variable.
 
 **And a fourth case with no company in it: a slow build.** The fixture is held
-open for seventeen seconds on purpose and the loading overlay is read while it
-waits. It must carry one of the notes from `didYouKnow.ts` — matched against the
-data file, so a truncated or invented line fails — and it must show **more than
-one**, because the thing being prevented is a reader waiting twenty seconds on a
-single sentence. It is the one screen every reader sees on every build and, in a
-fast harness, the one nothing could look at.
+open until the check has finished looking, and the loading overlay is read while
+it waits. Nothing but the page rule for the first second; then one of the twenty
+cards in `src/data/loadingCards.ts` — matched word for word, so a truncated or
+invented line fails — with its statement shown first and its reason held
+invisible, then shown 2,200ms later; **at least two states** across the wait,
+because the thing being prevented is a reader waiting twenty seconds on a
+single sentence; the label "Sounds wrong, but true"; and no "this company"
+anywhere on the overlay. It is the one screen every reader sees on every build
+and, in a fast harness, the one nothing could look at. `npm run verify` holds
+the twenty cards to `docs/LOADING_CARDS.md` word for word and to the site-wide
+list of advice words.
 
 ```
 npm run verify:dashboard              # headless

@@ -2658,231 +2658,42 @@ function reportContrast() {
 // ---- the loading screen, on a build slow enough to read --------------------
 //
 // The overlay is the one screen a reader sees on every single build and the one
-/**
- * THE CARD BECOMES THIS COMPANY'S CARD WHEN ITS FIGURES ARRIVE.
- *
- * The slow-build check above watches a fetch that never answers, so the card it
- * sees is one of the three written for any company — correct, and not the half
- * that matters. This one asserts the card on screen is one THIS COMPANY EARNED:
- * its condition true on the paper company's own filed statements, computed here
- * from the fixture rather than read off the page, so the two sides come from
- * opposite directions.
- *
- * AND IT IS DRIVEN AGAINST A COLD FETCH, THREE SECONDS SLOW, because that is
- * the shape the screen is hardest on and the shape the first version of it got
- * wrong. An instant fixture hands the figures over before the card has even
- * appeared, so the card is this company's from first sight and nothing about
- * the handover is exercised at all. Three seconds is inside the minimum hold
- * (4.8s in `App.tsx`), so the overlay is still on screen when the figures land
- * and the correction has to arrive before it closes.
- */
-async function checkCardFromFigures(page: Page) {
-  console.log('\n=== the card the company\u2019s own figures earn ===');
-  const { MYTH_FACT_CARDS } = await import(`file:///${REPO}/src/data/mythFactCards.ts`);
-  const { CONDITIONS, Figures } = await import(`file:///${REPO}/src/data/mythFactMatch.ts`);
-  const cards: any[] = MYTH_FACT_CARDS as any[];
-
-  const figures = new (Figures as any)((paperPayload as any)('valued').statements);
-  const earned = cards.filter((c) => {
-    if (c.showWhen.trim().toLowerCase() === 'any company') return false;
-    if (c.appliesTo === 'Banks only') return false;
-    try {
-      return (CONDITIONS as any)[c.id](figures) === true;
-    } catch {
-      return false;
-    }
-  });
-  if (!earned.length) {
-    fail('the paper company earning a card', 'at least one condition true on its filings', 'none');
-    return;
-  }
-
-  // A page route, which takes precedence over the fixture route on the context,
-  // and is lifted again at the end of the check.
-  const COLD_MS = 3_000;
-  await page.route('**/api/company*', async (route) => {
-    await new Promise((r) => setTimeout(r, COLD_MS));
-    const url = new URL(route.request().url());
-    const ticker = (url.searchParams.get('ticker') || '').toUpperCase();
-    try {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(fixtureFor(ticker) ?? { ...paperPayload('valued'), ticker }),
-      });
-    } catch {
-      // A HANDLER THAT SLEEPS CAN OUTLIVE ITS OWN CHECK. This one holds the
-      // fetch for three seconds on purpose; a request that arrives in the last
-      // moments is still asleep when the check lifts the route, the context
-      // route answers it instead, and fulfilling then throws "Route is already
-      // handled" — out of a promise nothing awaits, which takes the whole run
-      // down mid-suite with no count at the end. That is the harness racing
-      // itself, not a finding about the product, so it is swallowed here and
-      // nowhere else: every assertion in this file still runs through `fail`.
-    }
-  });
-
-  const overlay = page.locator('[data-build-modal]').filter({ hasText: /building the model/i }).first();
-  const started = search(page, PAPER_TICKER);
-  await overlay.waitFor({ state: 'visible', timeout: 30_000 });
-
-  // Sampled across the hold, because the card starts as one written for any
-  // company and becomes this one's the moment the filings land.
-  const seen = new Set<number>();
-  const factsSeen = new Set<number>();
-  let introduced = '';
-  for (let i = 0; i < 14; i++) {
-    const id = await overlay
-      .locator('[data-myth-card]')
-      .first()
-      .getAttribute('data-myth-card')
-      .catch(() => null);
-    if (id) seen.add(Number(id));
-    const text = (await overlay.textContent().catch(() => null)) || '';
-    for (const card of cards) if (text.includes(card.fact)) factsSeen.add(card.id);
-    // THE SENTENCE THAT INTRODUCES AN EARNED CARD, read while it is on screen
-    // and with the mechanism OPEN, which is the only state it exists in: the
-    // \u24D8 renders its text only when open, and the slow-build check cannot
-    // reach this sentence at all because a fetch that never answers can only
-    // ever show a card written for any company. Opened here, in the second and
-    // a half between the correction arriving and the overlay closing.
-    if (!introduced && [...factsSeen].some((id) => earned.some((c) => c.id === id))) {
-      const hint = overlay.locator('button[data-hint]').first();
-      if (await hint.count()) {
-        await hint.focus().catch(() => {});
-        await page.waitForTimeout(150);
-        introduced = (await overlay.textContent().catch(() => null)) || '';
-      }
-    }
-    if (!(await overlay.isVisible().catch(() => false))) break;
-    await page.waitForTimeout(400);
-  }
-  await started.catch(() => {});
-
-  const matched = [...seen].filter((id) => earned.some((c) => c.id === id));
-  if (!matched.length) {
-    fail(
-      'the card on the loading screen once the figures land',
-      `one of the ${earned.length} the paper company earns (${earned.map((c) => c.id).join(', ')})`,
-      seen.size ? `only ${[...seen].join(', ')}, which it did not earn` : 'no card at all'
-    );
-  } else {
-    const card = earned.find((c) => c.id === matched[0]);
-    ok(
-      `the card became one of the ${earned.length} this company earned \u2014 #${card.id}, because ` +
-        `"${String(card.showWhen).slice(0, 62)}"`
-    );
-  }
-
-  // AND ITS CORRECTION REACHED THE SCREEN BEFORE THE SCREEN CLOSED.
-  //
-  // This is the half the id on its own does not prove, and it was broken when
-  // it shipped. The overlay lives until the fetch is done and the minimum hold
-  // is served, and the first version of the card restarted both beats every
-  // time the figures arrived — with the result that the earned card's fact
-  // was scheduled 2.2 seconds after figures that arrive at the very moment the
-  // screen is allowed to close. The reader got a belief and no correction,
-  // which is worse than showing them nothing: the myth is the half that is
-  // wrong.
-  //
-  // Checked against this ordinary search rather than the held fetch, because
-  // an ordinary search is the one that closes on time.
-  const earnedFact = [...factsSeen].filter((id) => earned.some((c) => c.id === id));
-  if (!earnedFact.length) {
-    fail(
-      'the correction on the card the figures earned',
-      'the fact, in the card\u2019s own words, before the overlay closed',
-      factsSeen.size
-        ? `only the fact of card ${[...factsSeen].join(", ")}, which it did not earn`
-        : 'the myth, and then the screen went'
-    );
-  } else {
-    ok(`and its correction was on screen before the overlay closed (card ${earnedFact[0]})`);
-  }
-
-  // A CARD IS NOT A VERDICT, and the sentence introducing an EARNED one is
-  // where saying so is hardest: the condition that picked it really is about
-  // these filings, the reader is owed that, and it still has to be put as what
-  // it is \u2014 a common misunderstanding about accounts rather than a finding
-  // about whoever is on screen. The sixty cards contain the phrase nowhere, and
-  // the CSV check holds them to the character, so a match here came from this
-  // screen.
-  if (!introduced) {
-    fail(
-      'the sentence that introduces the card',
-      'the mechanism opened while the earned card was on screen',
-      'the overlay closed before it could be read'
-    );
-  } else {
-    const verdict = introduced.match(/this compan(y|ies)[^.]{0,60}/i);
-    if (verdict) {
-      fail(
-        'a card introduced as education rather than as a verdict',
-        'no \u201cthis company\u201d in the sentence that says why this card',
-        `"${verdict[0]}"`
-      );
-    } else {
-      ok('the earned card is introduced as education, with no \u201cthis company\u201d anywhere in it');
-    }
-  }
-
-  await page.unroute('**/api/company*');
-}
-
 // screen nothing rendered checked, because in a fast harness it is gone before
 // anything can look at it. So the fetch is held open on purpose and the overlay
 // is read while it waits.
 //
-// Four things are asserted, and the last is the one this check exists for.
+//   NOTHING AT ALL FOR THE FIRST SECOND, then the modal and the card's
+//   statement together. A cached answer comes back in a few hundred
+//   milliseconds, and a card that appears and goes inside that is a flicker
+//   rather than a sentence.
 //
-//   THE MYTH IS SHOWN FIRST, on its own. A fact printed under the belief at the
-//   same instant is a caption on it; a reader has to have had the chance to
-//   agree with the myth for the correction to land.
-//
-//   THE FACT FOLLOWS, in the card's own words, not a fragment.
-//
-//   THE WHY IS BEHIND THE ⓘ and nowhere else. The mechanism is three lines of
-//   prose, and three lines of prose on a screen somebody is waiting to leave is
-//   three lines nobody reads. It opens on keyboard focus, which is also the
-//   half that is easy to lose.
+//   THE STATEMENT FIRST, ON ITS OWN. Its reason is laid out but not shown, and
+//   arrives 2,200ms later in the card's own words. A reason printed with the
+//   statement at the same instant gives a reader no moment to find the
+//   statement odd, which is the whole point of the card.
 //
 //   THE SCREEN DOES NOT HOLD ONE THING FOR THE WHOLE WAIT. A reader who waits
-//   seventeen seconds must not spend seventeen seconds on one sentence. That
-//   was asserted against the notes this card replaced, and `ROADMAP.md` §19c
-//   says it applies to whatever replaces them.
+//   seventeen seconds must not spend seventeen seconds on one sentence
+//   (`ROADMAP.md` §19c).
 //
-//   NOTHING AT ALL FOR THE FIRST SECOND. A cached answer comes back in a few
-//   hundred milliseconds, and a card that appears and goes inside that is a
-//   flicker rather than a sentence. So the overlay is read the instant it is
-//   visible, when there must be no card, and the card's own arrival is timed.
-//
-//   IT IS LABELLED A COMMON MYTH, AND SAYS NOTHING ABOUT THE COMPANY. Sixty
-//   cards about how accounts behave are education; the same sixty introduced as
-//   something about the company on screen are a verdict on a security, which
-//   standing decision 6 does not allow. The label is asserted, and so is the
-//   absence of the phrase.
+//   THE LABEL, AND NOTHING ABOUT THE COMPANY. Twenty cards about how accounts
+//   behave are education; the same twenty introduced as something about the
+//   company on screen would be a verdict on a security, which standing
+//   decision 6 does not allow. The label is asserted, and so is the absence of
+//   the phrase.
 async function checkSlowBuild(context: BrowserContext, page: Page) {
   console.log('\n=== the loading screen, on a slow build ===');
-  const { MYTH_FACT_CARDS } = await import(`file:///${REPO}/src/data/mythFactCards.ts`);
-  const cards: any[] = MYTH_FACT_CARDS as any[];
+  const { LOADING_CARDS, LOADING_CARD_LABEL } = await import(`file:///${REPO}/src/data/loadingCards.ts`);
+  const cards: any[] = LOADING_CARDS as any[];
 
   // HELD UNTIL THIS CHECK SAYS SO, not for a fixed number of seconds.
   //
-  // It used to sleep 17 seconds while the check watched for 15 of them and
-  // then read the screen, which left under a second a half of margin — and a
-  // change that made the figures screen a few hundred milliseconds slower to
-  // render was enough to spend it. The build then finished BEFORE the last two
-  // assertions, so `getByRole(’status’)` matched a live region still holding
-  // its last announcement rather than the overlay, and the body read behind it
-  // picked up the cost-of-capital card on the company page — reporting a
-  // “this company” on the loading screen that was never on the loading screen.
-  // That is the body-wide text search `CLAUDE.md` warns about, decided by a
-  // race.
-  //
-  // So the fetch now waits on a promise this check resolves when it has
-  // finished looking, and the overlay cannot close underneath an assertion
-  // about it. `WATCH_MS` is only how long the card is watched for, which is
-  // the app’s own timing and nothing to do with the fetch.
+  // It used to sleep 17 seconds while the check watched for 15 of them, and a
+  // change that made the figures screen a few hundred milliseconds slower was
+  // enough to spend the margin: the build finished before the last assertions
+  // and they read the company page behind the overlay instead. So the fetch
+  // waits on a promise this check resolves when it has finished looking.
+  // `WATCH_MS` is only how long the card is watched for.
   const WATCH_MS = 17_000;
   let release = () => {};
   const held = new Promise<void>((r) => {
@@ -2893,9 +2704,8 @@ async function checkSlowBuild(context: BrowserContext, page: Page) {
     await held;
     const url = new URL(route.request().url());
     const ticker = (url.searchParams.get('ticker') || '').toUpperCase();
-    // Swallowed for the same reason as the three-second handler above: a
-    // sleeping handler whose route is lifted while it sleeps cannot fulfil, and
-    // the throw comes out of a promise nothing awaits.
+    // A sleeping handler whose route is lifted while it sleeps cannot fulfil,
+    // and the throw comes out of a promise nothing awaits.
     try {
       await route.fulfill({
         status: 200,
@@ -2907,83 +2717,84 @@ async function checkSlowBuild(context: BrowserContext, page: Page) {
     }
   });
 
-  // THE MODAL, not the role=status inside it: the card sits outside the live
-  // region on purpose (it is not announced), so the overlay is read whole.
   const overlay = page.locator('[data-build-modal]').filter({ hasText: /building the model/i }).first();
-  // WHEN EACH PART APPEARED, stamped in the page (NAV_SEARCH §8 items 22–24;
-  // job 9.3): the page rule, the modal, the belief, the correction.
+  // WHEN EACH PART APPEARED, stamped in the page (NAV_SEARCH §8 items 22–24):
+  // the page rule, the modal, the statement, the reason shown.
   await context.addInitScript(`(() => {
     window.__build = {};
     const stamp = () => {
       const now = performance.now();
-      for (const [k, sel] of [['rule', '[data-build-rule]'], ['modal', '[data-build-modal]'], ['belief', '[data-myth]'], ['fact', '[data-fact]']])
+      for (const [k, sel] of [['rule', '[data-build-rule]'], ['modal', '[data-build-modal]'], ['statement', '[data-statement]'], ['reason', '[data-reason][data-shown]']])
         if (window.__build[k] === undefined && document.querySelector(sel)) window.__build[k] = now;
     };
-    new MutationObserver(stamp).observe(document, { childList: true, subtree: true });
+    new MutationObserver(stamp).observe(document, { childList: true, subtree: true, attributes: true });
   })()`);
-  const read = async () => {
-    const text = (await overlay.textContent().catch(() => null)) || '';
-    return {
-      text,
-      myth: cards.find((c) => text.includes(c.myth)) ?? null,
-      fact: cards.find((c) => text.includes(c.fact)) ?? null,
-    };
-  };
+  // Read from the card itself, and the reason's VISIBILITY rather than its
+  // text: the reason is in the page from the start, held invisible, so text
+  // alone would say it was shown before it was.
+  const read = async (): Promise<any> =>
+    page.evaluate(`(() => {
+      const m = document.querySelector('[data-build-modal]');
+      const card = m && m.querySelector('[data-loading-card]');
+      const statement = card && card.querySelector('[data-statement]');
+      const reason = card && card.querySelector('[data-reason]');
+      return {
+        panel: m ? m.textContent || '' : '',
+        id: card ? Number(card.getAttribute('data-loading-card')) : null,
+        statement: statement ? statement.textContent : null,
+        reason: reason ? reason.textContent : null,
+        // WHAT THE EYE SEES, not what a screen reader is told: aria-hidden hides
+        // nothing on screen, and reading it here let a reason printed with its
+        // statement pass as held back.
+        reasonShown: !!reason && reason.getClientRects().length > 0 && getComputedStyle(reason).visibility === 'visible',
+      };
+    })()`);
 
-  // Deliberately NOT awaited: the click starts a fetch that will not answer for
-  // seventeen seconds, and the overlay is read while it is outstanding.
+  // Deliberately NOT awaited: the fetch will not answer until `release`.
   const started = search(page, PAPER_TICKER);
   await overlay.waitFor({ state: 'visible', timeout: 30_000 });
 
   // ---- 0. THE FIRST SECOND IS THE PAGE RULE ALONE (NAV §8 items 22–24) ----
-  //
-  // Timed in the page from the moment the 2px rule appeared (the build's
-  // start as the reader sees it): the modal at 1,000ms, the belief with it,
-  // the correction 2,200ms after the belief. A quick build closes on the rule
-  // alone; that case is checked by the loading-timeline section.
   const t: any = await page.evaluate(`window.__build || {}`);
   const gap = (a: string, b: string) => (t[a] === undefined || t[b] === undefined ? null : Math.round(t[b] - t[a]));
   const modalGap = gap('rule', 'modal');
-  const beliefGap = gap('modal', 'belief');
+  const statementGap = gap('modal', 'statement');
   if (modalGap === null || modalGap < 950 || modalGap > 1250)
     fail('the modal held back for the first second', 'the page rule alone, then the modal at 1,000ms', modalGap === null ? `stamps ${JSON.stringify(t)}` : `the modal ${modalGap}ms after the rule`);
-  else if (beliefGap === null || beliefGap > 150)
-    fail('the belief with the modal', 'the belief as the modal opens', beliefGap === null ? 'no belief' : `${beliefGap}ms after it`);
-  else ok(`the page rule alone for ${modalGap}ms, then the modal and its belief together (${beliefGap}ms apart)`);
+  else if (statementGap === null || statementGap > 150)
+    fail('the statement with the modal', 'the statement as the modal opens', statementGap === null ? 'no statement' : `${statementGap}ms after it`);
+  else ok(`the page rule alone for ${modalGap}ms, then the modal and its statement together (${statementGap}ms apart)`);
 
-  // ---- 1. THE MYTH BEFORE THE FACT ----
+  // ---- 1. THE STATEMENT, WORD FOR WORD, AND ON ITS OWN ----
   const first = await read();
-  if (!first.myth) {
-    fail('a card on the loading screen', 'the myth from one of the sixty cards', `"${first.text.slice(0, 80)}"`);
-  } else if (first.fact) {
-    fail(
-      'the myth shown on its own first',
-      'the belief, with its correction a beat later',
-      'both at once, which makes the fact a caption on the myth'
-    );
+  const card = cards.find((c) => c.id === first.id);
+  if (!card || first.statement !== card.statement || first.reason !== card.reason) {
+    fail('a card on the loading screen', 'the statement and reason of one of the twenty cards, word for word', `"${String(first.panel).slice(0, 80)}"`);
+  } else if (first.reasonShown) {
+    fail('the statement shown on its own first', 'the statement, with its reason a beat later', 'both at once');
   } else {
-    ok(`the myth is shown first and alone: "${first.myth.myth.slice(0, 56)}…"`);
+    ok(`the statement is shown first and alone: "${card.statement.slice(0, 56)}"`);
   }
 
-  // ---- 2. AND THEN THE FACT, AND THE CARD CHANGES AT LEAST ONCE ----
+  // ---- 2. AND THEN THE REASON, AND THE SCREEN CHANGES AT LEAST ONCE ----
   const states: string[] = [];
-  let sawFact: any = null;
+  let sawReason = false;
   for (let waited = 0; waited < WATCH_MS - 2000; waited += 900) {
     const now = await read();
-    const state = `${now.myth?.id ?? '-'}/${now.fact?.id ?? '-'}`;
+    const state = `card ${now.id ?? '-'}${now.reasonShown ? ' with its reason' : ''}`;
     if (states[states.length - 1] !== state) states.push(state);
-    if (now.fact && !sawFact) sawFact = now.fact;
+    if (card && now.id === card.id && now.reasonShown && now.reason === card.reason) sawReason = true;
     await page.waitForTimeout(900);
   }
 
   const t2: any = await page.evaluate(`window.__build || {}`);
-  const factGap = t2.fact !== undefined && t2.belief !== undefined ? Math.round(t2.fact - t2.belief) : null;
-  if (!sawFact) {
-    fail('the fact following the myth', "the card's own correction", 'the myth held the screen alone');
-  } else if (factGap === null || factGap < 2100 || factGap > 2500) {
-    fail('the correction 2,200ms after the belief', 'belief + 2,200ms', factGap === null ? 'not stamped' : `${factGap}ms after the belief`);
+  const reasonGap = t2.reason !== undefined && t2.statement !== undefined ? Math.round(t2.reason - t2.statement) : null;
+  if (!sawReason) {
+    fail('the reason following the statement', "the card's own reason, shown", 'the statement held the screen alone');
+  } else if (reasonGap === null || reasonGap < 2100 || reasonGap > 2500) {
+    fail('the reason 2,200ms after the statement', 'statement + 2,200ms', reasonGap === null ? 'not stamped' : `${reasonGap}ms after the statement`);
   } else {
-    ok(`the fact follows it ${factGap}ms after the belief: "${sawFact.fact.slice(0, 56)}…"`);
+    ok(`the reason follows ${reasonGap}ms after the statement: "${card.reason.slice(0, 56)}"`);
   }
   if (states.length < 2) {
     fail(
@@ -2995,82 +2806,29 @@ async function checkSlowBuild(context: BrowserContext, page: Page) {
     ok(`${states.length} states over ${Math.round(WATCH_MS / 1000)} seconds (${states.join(' then ')}), so nothing holds the screen for the whole wait`);
   }
 
-  // ---- 2b. LABELLED A COMMON MYTH, AND NOT ABOUT THE COMPANY ----
-  const panel = (await overlay.textContent().catch(() => null)) || '';
-  if (!/common myth/i.test(panel)) {
-    fail(
-      'the card labelled as a common myth',
-      'the words \u201cCommon myth\u201d beside the belief',
-      `"${panel.replace(/\s+/g, " ").slice(0, 90)}"`
-    );
-  } else {
-    ok('the card is labelled a common myth, so the belief is not read as a finding');
-  }
-  // ---- 3. THE WHY IS BEHIND THE ⓘ, AND REACHABLE BY KEYBOARD ----
+  // ---- 3. THE LABEL, AND NOTHING ABOUT THE COMPANY ----
   //
-  // THAT THIS IS THE LOADING SCREEN IS ASSERTED, NOT ASSUMED. Everything
-  // below reads the whole body on purpose (the Hint renders its text in a
-  // portal), and a body read is only about the loading screen while the
-  // loading screen is what is on it. `getByRole('status')` will happily match
-  // a live region holding a stale announcement, so the overlay is required to
-  // still be showing a card of its own first.
-  const stillBuilding =
-    (await overlay.isVisible().catch(() => false)) &&
-    (await overlay.locator('[data-myth-card]').count()) > 0;
-  if (!stillBuilding) {
+  // THAT THIS IS THE LOADING SCREEN IS ASSERTED, NOT ASSUMED: read only while
+  // the overlay still carries a card of its own, and scoped to the overlay.
+  const last = await read();
+  if (!(await overlay.isVisible().catch(() => false)) || last.id === null) {
     fail(
       'the loading screen, still on screen to be read',
       'the overlay and its card, with the build still held',
       'the build finished first, so what follows would be read off the company page behind it'
     );
-  }
-  const body = (await page.textContent('body')) || '';
-  const openWhy = cards.find((c) => body.includes(c.why));
-  if (openWhy) {
-    fail(
-      'the mechanism behind the ⓘ',
-      'the why reached by hover, focus or tap',
-      `card ${openWhy.id}'s why is printed on the screen`
-    );
   } else {
-    ok('no card prints its mechanism in the open');
-  }
-  const hint = overlay.locator('button[data-hint]').first();
-  if (!(await hint.count())) {
-    fail('the ⓘ on the card', 'a button beside the fact', 'no such control');
-  } else {
-    await hint.focus();
-    await page.waitForTimeout(300);
-    const opened = (await page.textContent('body')) || '';
-    const why = cards.find((c) => opened.includes(c.why));
-    if (why) ok(`the ⓘ opens the mechanism on keyboard focus: "${why.why.slice(0, 54)}…"`);
-    else fail('the ⓘ on the card', "the card's why, on keyboard focus", 'nothing opened');
-
-    // ---- AND NOTHING ANYWHERE SAYS THE CARD IS ABOUT THIS COMPANY ----
-    //
-    // Read with the mechanism OPEN as well as closed, because the sentence that
-    // introduces a card lives inside it and the Hint renders its text only
-    // while it is open. Scanning the closed panel alone passed a card
-    // introduced as \u201cShown because this company's filed figures meet\u201d,
-    // which is the exact wording this is here to keep off the screen.
-    //
-    // The sixty cards are general by construction (none of them contains the
-    // phrase) and the CSV check holds them to the character, so anything
-    // matching came from this screen rather than from a card.
-    const verdict = `${panel} ${opened}`.match(/this compan(y|ies)[^.]{0,60}/i);
-    if (verdict) {
-      fail(
-        'a card that says nothing about the company it is shown beside',
-        'no \u201cthis company\u201d on the loading screen, open or closed',
-        `"${verdict[0]}"`
-      );
+    if (!last.panel.includes(LOADING_CARD_LABEL)) {
+      fail('the card’s label', `“${LOADING_CARD_LABEL}” above the statement`, `"${last.panel.replace(/\s+/g, ' ').slice(0, 90)}"`);
     } else {
-      ok(
-        'nothing on the screen, with the mechanism open or closed, makes the card a statement ' +
-          'about the company being built'
-      );
+      ok(`the card is labelled “${LOADING_CARD_LABEL}”`);
     }
-    await page.keyboard.press('Escape').catch(() => {});
+    const verdict = last.panel.match(/this compan(y|ies)[^.]{0,60}/i);
+    if (verdict) {
+      fail('a card that says nothing about the company it is shown beside', 'no “this company” on the loading screen', `"${verdict[0]}"`);
+    } else {
+      ok('nothing on the loading screen makes the card a statement about the company being built');
+    }
   }
 
   // THE BUILD IS LET GO ONLY NOW, with every assertion about the loading
@@ -5546,7 +5304,7 @@ async function checkHeaderAndMenu(browser: Browser) {
 // (`src/data/loadingTimeline.ts`) with fake times, for every finishing time
 // from 0 to 90 seconds in 50ms steps: a build done inside a second opens no
 // modal and is not held; otherwise the modal opens at 1,000ms, the
-// correction shows no later than belief + 2,200ms (at once if the build is
+// reason shows no later than statement + 2,200ms (at once if the build is
 // done first), stays at least 1,200ms, the modal at least 500ms, and no build
 // is held more than 1,200ms past finishing. Then in the browser: a build
 // answered at once never opens the modal; a build held open shows "Step 1 of
@@ -5569,9 +5327,9 @@ async function checkLoadingScreen(browser: Browser) {
     }
     const bad =
       t.modalAt !== 1000 ? 'the modal is not at 1,000ms' :
-      t.correctionAt === null || t.correctionAt > t.beliefAt + 2200 ? 'the correction is late' :
-      t.correctionAt < Math.min(done, t.beliefAt + 2200) ? 'the correction comes before it is due' :
-      t.closeAt - t.correctionAt < 1200 ? 'the correction is up under 1,200ms' :
+      t.reasonAt === null || t.reasonAt > t.statementAt + 2200 ? 'the reason is late' :
+      t.reasonAt < Math.min(done, t.statementAt + 2200) ? 'the reason comes before it is due' :
+      t.closeAt - t.reasonAt < 1200 ? 'the reason is up under 1,200ms' :
       t.closeAt - t.modalAt < 500 ? 'the modal is up under 500ms' :
       t.closeAt - done > 1200 ? `the build is held ${t.closeAt - done}ms past finishing` : null;
     if (bad) { issues.push(`timeline at ${done}ms: ${bad}`); break; }
@@ -6264,7 +6022,7 @@ async function checkLoadingErrorAndClose(browser: Browser) {
   const readError = () =>
     p.evaluate(`(() => {
       const e = document.querySelector('[data-build-error]');
-      return e ? { role: e.getAttribute('role'), text: e.textContent, title: e.querySelector('p')?.textContent, retry: !!e.querySelector('[data-build-retry]'), back: !!e.querySelector('[data-build-back]'), cancel: !!document.querySelector('[data-build-cancel]'), card: !!document.querySelector('[data-myth-card]') } : null;
+      return e ? { role: e.getAttribute('role'), text: e.textContent, title: e.querySelector('p')?.textContent, retry: !!e.querySelector('[data-build-retry]'), back: !!e.querySelector('[data-build-back]'), cancel: !!document.querySelector('[data-build-cancel]'), card: !!document.querySelector('[data-loading-card]') } : null;
     })()`) as Promise<any>;
 
   // A failure the server explains.
@@ -6583,6 +6341,11 @@ try {
     condensed: () => checkCondensedHeader(browser as Browser),
     chart: () => checkPriceChart(browser as Browser),
     loadingerror: () => checkLoadingErrorAndClose(browser as Browser),
+    slow: async () => {
+      const p = await context.newPage();
+      await checkSlowBuild(context, p);
+      await p.close();
+    },
   };
   const only = (process.env.DASHBOARD_ONLY || '').split(',').map((x) => x.trim()).filter(Boolean);
   if (only.length) {
@@ -6702,11 +6465,8 @@ try {
   await checkTradingCurrencyOnScreen(page, CONVERTED_TICKER);
   await readContrast(page, 'a company quoted in another currency');
 
-  // 6. The loading screen: the card this company’s own figures earn, then a
-  //    build slow enough to read it in two beats.
-  await checkCardFromFigures(page);
-
-  //    must not hold the same one for the whole wait.
+  // 6. The loading screen, on a build slow enough to read the card in two
+  //    beats.
   await checkSlowBuild(context, page);
 
   // 7. Nothing anywhere on any of those screens is below WCAG AA.

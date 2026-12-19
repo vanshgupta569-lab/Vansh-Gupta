@@ -98,6 +98,10 @@ export const BANNED_WORDS = [
  *
  * Written beside the list it exempts, the way the screener's footer exemption
  * is, because an exemption kept somewhere else is an exemption nobody finds.
+ *
+ * One more, narrower, lives with the text it covers: "the people who sell" on
+ * loading card 8 only (`LOADING_CARD_ALLOWED_PHRASES` in
+ * `src/data/loadingCards.ts`, approved by Nihar on 20 December 2026).
  */
 export const BANNED_WORD_ALLOWED_PHRASES = ['exit multiple', 'exit-multiple'];
 

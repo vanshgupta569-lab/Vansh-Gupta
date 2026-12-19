@@ -881,18 +881,18 @@ a reader pointing at that stretch is owed a reason and not a blank.
 
 **BuildPipeline.** The overlay a reader waits on, and the only screen seen on
 every single build: a capped progress rule with the stage named beneath it in
-the quietest type on the card, and one myth-versus-fact card. The card is the
-content and the progress is the furniture.
+the quietest type on the card, and one card from `docs/LOADING_CARDS.md`. The
+card is the content and the progress is the furniture.
 
-**The Common Myth Rule.** The card carries the label **"Common myth"** — the
-eyebrow, sentence case, 13px, quiet — and nothing on the screen, with the ⓘ
-open or closed, says *this company*. The sixty cards are about how accounts
-behave, not about whoever is being built; the same sentence introduced as a
-finding about the company on screen is a verdict on a security, which standing
-decision 6 does not allow. The sentence behind the ⓘ still gives the condition
-that picked the card, because the reader is owed it, and still puts it as
-education: *"General education, not a verdict on anyone. This card is shown
-where the filings being read meet — …"*
+**The General Card Rule.** Each card is one surprising-but-true statement in
+the 24px ink slot (display face, semibold) and a plain-English explanation of
+two to four sentences under it in the 15px slot (body face, read colour); the
+card grows to fit it. It carries the label **"Sounds wrong, but
+true"** — the eyebrow, sentence case, 13px, quiet — and nothing on the screen
+says *this company*. The twenty cards are about how accounts behave, not about
+whoever is being built, and every one is shown for any company; the same
+sentence introduced as a finding about the company on screen is a verdict on a
+security, which standing decision 6 does not allow.
 
 **The No Flicker Rule.** Nothing is shown for the first second. Answers are
 cached at the edge, so a company somebody looked at this morning can come back
@@ -903,15 +903,13 @@ nothing to wait through. The rule generalises — **a screen does not show
 something it is about to take away.**
 
 **The Two Beats Rule, and the card that does not move under the reader.** The
-belief first, alone; the correction a beat later (2.2s). A fact printed under
-the belief at the same instant is a caption on it, and a reader has to have had
-the chance to agree with the myth for the correction to land. **The beats are
-scheduled once**, and the card may be replaced only while its myth is still
-alone. Restarting them when better data arrives reads well and loses the fact:
-the overlay closes as soon as the work is done, so a correction rescheduled
-late is a correction the reader never sees. A belief shown without its
-correction is worse than showing nothing, because the belief is the half that
-is wrong.
+statement first, alone; the reason a beat later (2.2s). A reason printed with
+the statement at the same instant gives the reader no moment to find the
+statement odd, which is what the card is for. **The beats are scheduled
+once**, and the card is chosen from when the build started, so it never
+changes under a reader. **The reason is laid out from the start and only shown
+later**, so its arrival cannot move anything, whatever the card and whatever
+the width.
 
 **A tooltip is not a title.** The ⓘ panel is prose: sans, weight 400, upright,
 13px, whatever it hangs off. It used to inherit, which was invisible while
