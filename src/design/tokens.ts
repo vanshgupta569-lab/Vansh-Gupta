@@ -425,7 +425,7 @@ export const LEGACY_HEX_SPELLINGS: readonly string[] = [
 ];
 
 /** How many of those spellings are in `src/` today. It may fall, never rise. */
-export const LEGACY_HEX_COUNT = 696;
+export const LEGACY_HEX_COUNT = 685;
 
 // ---------------------------------------------------------------------------
 // THE CONTRAST CONTRACT
