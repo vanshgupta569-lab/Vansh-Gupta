@@ -9,6 +9,7 @@ import { payloadQuery } from '../data/payloadVersion';
 import { FootballField, RatioBand } from './valuationSections';
 import type { FieldBand } from './valuationSections';
 import { ImpliedByPrice } from './valuationExtras';
+import { BaseRatePanel } from './baseRatePanel';
 import {
   buildAssetApproach,
   RECOVERY_PRESETS,
@@ -623,6 +624,9 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
   // asset approaches, the reverse DCF, residual income) is withheld with it.
   // The site must never show a value for a model that does not add up.
   const integrityRefused = isIntegrityRefusal(baseBuild?.dcf?.code);
+  // The base rate compares the model's own growth, so it needs a model, and
+  // one the engine has not refused. Read by the section and its contents entry.
+  const showBaseRate = !!baseBuild?.model && !integrityRefused;
 
   const subjectTrailing = useMemo(
     () =>
@@ -995,6 +999,7 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
       { id: 'ratios', label: 'Ratios', when: true },
       { id: 'football', label: 'Valuation range', when: dcfResult.applicable !== false },
       { id: 'implied', label: 'What the price assumes', when: dcfResult.applicable !== false && !!impliedByPrice },
+      { id: 'base-rate', label: 'How often companies grew', when: showBaseRate },
       { id: 'working', label: bankModel ? 'How it was valued' : 'How it was calculated', when: !!activeSource || !!bankModel },
       { id: 'market', label: 'Market approach', when: !!marketApproach },
       { id: 'asset', label: 'Asset approach', when: !!assetApproach },
@@ -1003,7 +1008,7 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
       { id: 'nerds', label: 'Full working', when: !bankModel },
     ];
     return rows.filter((r) => r.when).map(({ id, label }) => ({ id, label }));
-  }, [dcfResult.applicable, impliedByPrice, activeSource, bankModel, marketApproach, assetApproach]);
+  }, [dcfResult.applicable, impliedByPrice, showBaseRate, activeSource, bankModel, marketApproach, assetApproach]);
 
   const bankPremiumPct = useMemo(() => {
     if (!bankModel || !(bankModel.valuePerShare > 0)) return null;
@@ -2210,6 +2215,21 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
             aside="The growth the market is already paying for"
           >
             <ImpliedByPrice result={impliedByPrice} currencySymbol={company.currencySymbol} />
+          </ValuationSection>
+        )}
+
+        {/* HOW OFTEN COMPANIES GREW THIS FAST (step 5, D5). The growth is the
+            model's own, read off the forecast it is valuing; which companies
+            it is compared with is a fact about the filer, so it is read from
+            the derived source, which carries the SEC/USD provenance even
+            when the hand-built model is the one on screen. */}
+        {showBaseRate && (
+          <ValuationSection
+            id="base-rate"
+            title="How often companies grew this fast"
+            aside="The history of comparable companies, not a forecast"
+          >
+            <BaseRatePanel model={baseBuild.model} meta={derivedSource?.meta ?? activeSource?.meta} />
           </ValuationSection>
         )}
 

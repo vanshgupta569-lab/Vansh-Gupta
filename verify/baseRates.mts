@@ -114,6 +114,39 @@ for (const h of t.horizons ?? []) {
   }
 }
 
+// ---- 1c. THE APPROVED BANDS, AND A DISTRIBUTION THAT AGREES WITH THE COUNTS
+//
+// The bands are Nihar's (STEP5_BUILD_PLAN D-1, 4 November 2026), written here
+// as he approved them rather than read from the builder: the first build used
+// six bands of its own and nothing noticed. And the fine distribution the
+// lookup counts from must hold exactly the windows the cell says it has, and
+// give the same count as `atOrAbove` at every threshold the two share —
+// otherwise the screen and the table would answer the same question twice.
+const APPROVED_BANDS = ['under $0.5bn', '$0.5bn–$2bn', '$2bn–$5bn', '$5bn–$25bn', '$25bn and above'];
+if (JSON.stringify(t.bands) !== JSON.stringify(APPROVED_BANDS)) {
+  fail(`the table's bands are ${JSON.stringify(t.bands)}, not the five approved: ${JSON.stringify(APPROVED_BANDS)}`);
+} else {
+  say(`the five approved bands: ${APPROVED_BANDS.join(', ')}`);
+}
+let distCells = 0;
+for (const basis of ['nominal', 'real']) {
+  for (const [key, cell] of Object.entries<any>(t.table?.[basis] ?? {})) {
+    distCells++;
+    const dist: [number, number][] = cell.dist ?? [];
+    const total = dist.reduce((s, [, c]) => s + c, 0);
+    if (total !== cell.n) fail(`${basis} ${key}: the distribution holds ${total} windows and the cell says ${cell.n}`);
+    for (const [threshold, x] of Object.entries<number>(cell.atOrAbove)) {
+      const step = Math.round(Number(threshold) * 1000);
+      const counted = dist.filter(([s]) => s >= step).reduce((sum, [, c]) => sum + c, 0);
+      if (counted !== x) fail(`${basis} ${key}: ${counted} at or above ${threshold} from the distribution, ${x} in the cell`);
+    }
+    if (!(cell.companies > 0 && cell.companies <= cell.n)) fail(`${basis} ${key}: ${cell.companies} companies behind ${cell.n} windows`);
+    const h = Number(key.split('y|')[0]);
+    if (!(cell.firstStart + h <= cell.lastEnd)) fail(`${basis} ${key}: the windows run ${cell.firstStart} to ${cell.lastEnd}`);
+  }
+}
+say(`${distCells} distributions, each holding its cell's windows and agreeing with its threshold counts`);
+
 // ---- 2. THE EXCLUSIONS ARE REPORTED, NOT HIDDEN ---------------------------
 //
 // Rule 3 of the standing decisions: a missing year is never filled. The proof

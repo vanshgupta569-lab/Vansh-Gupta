@@ -37,6 +37,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { BAND_LIMITS, MINIMUM_PERIODS, bandFor } from '../src/data/baseRateLookup.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..').split(path.sep).join('/');
@@ -52,47 +53,30 @@ const { TOTAL_REVENUE_FIRST, FINANCIAL_REVENUE_TAGS } = await import(
 const HORIZONS = [3, 5, 10];
 
 /**
- * THE SIZE BANDS, in starting revenue, one stated currency (rule 8).
+ * THE SIZE BANDS, in starting revenue, one stated currency (rule 8), AND THE
+ * MINIMUM a cell needs before it carries a number (rule 12, DECIDED: 30).
  *
- * Fixed in advance and never chosen per question, because a group picked after
- * seeing the answer is not a base rate. The boundaries are round numbers in
- * millions of USD, which is the unit the filings are in.
+ * Both come from `src/data/baseRateLookup.ts`, the one definition the screen
+ * reads too: a table built on bands the lookup does not use would answer a
+ * question nobody asked. They are the five Nihar approved (STEP5_BUILD_PLAN
+ * D-1, 4 November 2026); the first build used six of its own and nothing
+ * recorded the change, which is why `verify:baserates` holds the table to the
+ * approved list written out on its own.
  */
 // IN DOLLARS, WHICH IS WHAT THE ARCHIVE REPORTS. Written in millions first,
 // and the mistake was invisible until the table was read: every real company's
 // revenue in dollars is above 50,000, so 32,526 of 33,406 three-year windows
-// landed in the top band and "under $100m" held only shell companies with
-// revenue under a hundred DOLLARS — whose medians came out at 625% a year.
-// A unit error does not crash; it just answers a different question.
-const M = 1_000_000;
-const BANDS: [string, number, number][] = [
-  ['under $100m', 0, 100 * M],
-  ['$100m–$1bn', 100 * M, 1_000 * M],
-  ['$1bn–$5bn', 1_000 * M, 5_000 * M],
-  ['$5bn–$25bn', 5_000 * M, 25_000 * M],
-  ['$25bn–$50bn', 25_000 * M, 50_000 * M],
-  ['$50bn and above', 50_000 * M, Infinity],
-];
-
-/**
- * BELOW THIS MANY WINDOWS A CELL CARRIES NO NUMBER (rule 12, DECIDED: 30).
- *
- * "2 of 3 companies" is arithmetic, not a base rate: it moves by a third if
- * one company is added, and a reader cannot tell that from the sentence. Such
- * a cell says "too few comparable companies" instead, and the builder writes
- * `median: null` so nothing downstream can print one by accident. No cell is
- * below it today — the smallest holds 150 — but that is the data's doing, not
- * a rule, and a narrower band in a later rebuild would publish a number.
- */
-const MINIMUM_N = 30;
+// landed in the top band and held only shell companies with revenue under a
+// hundred DOLLARS — whose medians came out at 625% a year. A unit error does
+// not crash; it just answers a different question.
+const BANDS = BAND_LIMITS.map(([label]) => label);
+const MINIMUM_N = MINIMUM_PERIODS;
 
 /** The thresholds a reader's assumption is compared against (rule 5). */
 const THRESHOLDS = [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3];
 
 const cpi: Record<string, number> = JSON.parse(fs.readFileSync(CPI_FILE, 'utf8')).annual;
 
-const bandOf = (revenue: number) =>
-  BANDS.find(([, lo, hi]) => revenue >= lo && revenue < hi)?.[0] ?? null;
 
 // ---------------------------------------------------------------------------
 // READING THE ARCHIVE, ONE ENTRY AT A TIME
@@ -278,8 +262,7 @@ for (const { name, data } of entries(ZIP)) {
         excluded.startNotPositive++;
         continue;
       }
-      const band = bandOf(from);
-      if (!band) continue;
+      const band = bandFor(from);
       const nominal = cagr(from, to, h);
       // Real only where the CPI table covers BOTH ends. Never a guess.
       const pFrom = cpi[String(start)];
@@ -299,18 +282,40 @@ for (const { name, data } of entries(ZIP)) {
 process.stdout.write('\r');
 
 // ---- the table -------------------------------------------------------------
-type Cell = { n: number; tooFew: boolean; atOrAbove: Record<string, number>; median: number | null; nominalOnTheSameWindows: number | null };
+/**
+ * A WINDOW'S GROWTH TO A TENTH OF A PERCENTAGE POINT, ROUNDED DOWN.
+ *
+ * The screen states a growth rate to one decimal, so the lookup counts at that
+ * precision: `dist` holds how many windows fall in each tenth-of-a-point step.
+ * Rounding DOWN keeps every count exact at a threshold on the grid — a window
+ * at 14.96% is not counted as having reached 15.0% — so `dist` and
+ * `atOrAbove` agree at every threshold they share, which the check holds.
+ */
+const tenths = (v: number) => Math.floor(Math.round(v * 1e6) / 1e3);
+
+type Cell = {
+  n: number;
+  companies: number;
+  firstStart: number;
+  lastEnd: number;
+  tooFew: boolean;
+  atOrAbove: Record<string, number>;
+  median: number | null;
+  nominalOnTheSameWindows: number | null;
+  dist: [number, number][];
+};
 const table: Record<string, Record<string, Cell>> = {};
 for (const basis of ['nominal', 'real'] as const) {
   for (const h of HORIZONS) {
-    for (const [band] of BANDS) {
-      const key = `${basis}|${h}|${band}`;
-      const rows = windows
-        .filter((w) => w.horizon === h && w.band === band)
-        .map((w) => (basis === 'real' ? w.real : w.nominal))
-        .filter((v): v is number => v !== null && isFinite(v))
-        .sort((a, b) => a - b);
+    for (const band of BANDS) {
+      const inCell = windows.filter((w) => {
+        const v = basis === 'real' ? w.real : w.nominal;
+        return w.horizon === h && w.band === band && v !== null && isFinite(v);
+      });
+      const rows = inCell.map((w) => (basis === 'real' ? w.real : w.nominal) as number).sort((a, b) => a - b);
       if (!rows.length) continue;
+      const steps = new Map<number, number>();
+      for (const v of rows) steps.set(tenths(v), (steps.get(tenths(v)) ?? 0) + 1);
       const atOrAbove: Record<string, number> = {};
       for (const t of THRESHOLDS) atOrAbove[String(t)] = rows.filter((v) => v >= t).length;
       const mid = Math.floor(rows.length / 2);
@@ -328,6 +333,9 @@ for (const basis of ['nominal', 'real'] as const) {
       const tooFew = rows.length < MINIMUM_N;
       (table[basis] ||= {})[`${h}y|${band}`] = {
         n: rows.length,
+        companies: new Set(inCell.map((w) => w.cik)).size,
+        firstStart: Math.min(...inCell.map((w) => w.startYear)),
+        lastEnd: Math.max(...inCell.map((w) => w.startYear)) + h,
         tooFew,
         atOrAbove,
         median: tooFew ? null : rows.length % 2 ? rows[mid] : (rows[mid - 1] + rows[mid]) / 2,
@@ -336,6 +344,7 @@ for (const basis of ['nominal', 'real'] as const) {
             ? paired[pmid]
             : (paired[pmid - 1] + paired[pmid]) / 2
           : null,
+        dist: [...steps.entries()].sort((a, b) => a[0] - b[0]),
       };
     }
   }
@@ -351,7 +360,7 @@ fs.writeFileSync(
       universe: 'US filers reporting annual revenue in USD on a 10-K',
       revenueDefinition: 'api/_revenueDefinition.js, the same definition the site models with',
       horizons: HORIZONS,
-      bands: BANDS.map(([label]) => label),
+      bands: BANDS,
       thresholds: THRESHOLDS,
       minimumN: MINIMUM_N,
       cpiCovers: cpiYears.length ? `${cpiYears[0]}–${cpiYears[cpiYears.length - 1]}` : null,
@@ -364,7 +373,10 @@ fs.writeFileSync(
     },
     null,
     2
-  ) + '\n'
+  )
+    // One line per distribution: twenty-odd thousand step counts on a line each
+    // would bury every other change to this file.
+    .replace(/"dist": \[[\s\S]*?\n {8}\]/g, (m) => '"dist": ' + JSON.stringify(JSON.parse(m.slice(8)))) + '\n'
 );
 
 const secs = (Date.now() - started) / 1000;

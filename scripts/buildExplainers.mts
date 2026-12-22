@@ -1,12 +1,12 @@
 // FILE: scripts/buildExplainers.mts
 //
-// Writes the eight explainer articles as real HTML files, into the same `dist`
+// Writes the explainer articles as real HTML files, into the same `dist`
 // Vite has just produced. Run by `npm run build`, after `vite build`.
 //
-//   dist/learn/index.html                  the index of all eight
+//   dist/learn/index.html                  the index of every article
 //   dist/learn/<slug>/index.html           one article
 //   dist/learn/explainer.css               the one stylesheet they share
-//   dist/sitemap.xml                       the home page and all nine
+//   dist/sitemap.xml                       the home page and every article
 //
 // `src/data/explainers.ts` says why these are files rather than routes in the
 // application. This file is the other half of that decision, and it is written
@@ -19,7 +19,7 @@
 // That last one matters most. A hand-written renderer that silently drops a
 // list, a link or a bold run publishes an article with a hole in it and nobody
 // notices for months. The subset is small on purpose — headings, paragraphs and
-// pipe tables, which is everything the eight articles use — and anything else
+// pipe tables, which is everything the articles use — and anything else
 // stops the build and names the file and line.
 
 import fs from 'node:fs';
@@ -46,6 +46,14 @@ const NOTES_PATH = '/learn/notes/';
 const { PAPER, DARK, TYPE, SIZE }: any = await import(
   `file:///${path.join(REPO, 'src/design/tokens.ts').split(path.sep).join('/')}`
 );
+
+// THE BASE-RATE FIGURES, from the table, never typed into an article: the
+// method page carries placeholders and `fillBaseRates` writes the table's own
+// numbers into them (`src/data/baseRateProse.ts`).
+const { fillBaseRates }: any = await import(
+  `file:///${path.join(REPO, 'src/data/baseRateProse.ts').split(path.sep).join('/')}`
+);
+const BASE_RATES = JSON.parse(fs.readFileSync(path.join(REPO, 'src/data/baseRates.json'), 'utf8'));
 
 // The canonical origin. Absolute URLs are needed in the sitemap, in og: tags
 // and in the canonical link; a relative one in any of those is ignored or, in
@@ -150,7 +158,7 @@ function renderBlocks(blocks: Block[]): string {
 
 // ------------------------------------------------------------------ the styles
 //
-// One stylesheet for all nine pages, written from the token module — the
+// One stylesheet for every page, written from the token module — the
 // palette from PAPER and DARK, the sizes from SIZE — so these pages cannot
 // drift from the application (`docs/LEARN_STATES_SPEC.md` §2.3–2.4; build
 // step 9, job 9.7). `src/index.css`'s size and capitals remapping does not
@@ -402,7 +410,10 @@ write('learn/explainer.css', STYLES);
 // ---- one page per article
 for (const entry of EXPLAINERS as any[]) {
   const file = `content/explainers/${entry.slug}.md`;
-  const blocks = parse(fs.readFileSync(path.join(CONTENT, `${entry.slug}.md`), 'utf8'), file);
+  const filled = fillBaseRates(fs.readFileSync(path.join(CONTENT, `${entry.slug}.md`), 'utf8'), BASE_RATES);
+  // A placeholder left in, misspelt or not, would publish its braces.
+  if (/\{\{/.test(filled)) throw new Error(`${file} has a placeholder nothing filled: ${filled.match(/\{\{[^}]*\}\}/)?.[0]}`);
+  const blocks = parse(filled, file);
 
   const h1 = blocks[0]?.kind === 'h1' ? blocks[0].text : null;
   if (!h1) throw new Error(`${file} does not start with a "# " heading.`);
@@ -448,7 +459,7 @@ for (const entry of EXPLAINERS as any[]) {
 {
   const url = `${ORIGIN}${EXPLAINERS_PATH}`;
   const description =
-    'Eight short articles on how a company is valued: discounted cash flow, free cash flow, WACC, terminal value, the three-statement model, EV/EBITDA, book value, and why two analysts disagree.';
+    'Short articles on how a company is valued: discounted cash flow, free cash flow, WACC, terminal value, the three-statement model, EV/EBITDA, book value, why two analysts disagree, and how often companies grow as fast as a model assumes.';
   const notesCount = (MARGIN_NOTES as any[]).length;
   const groups = NOTE_GROUPS.map((g) => {
     const notes = (MARGIN_NOTES as any[]).filter((n) => n.group === g.id);

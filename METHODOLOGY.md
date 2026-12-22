@@ -2623,16 +2623,97 @@ nobody has.
 unbroken). A window whose years are not both covered gets a nominal figure and
 no real one — 5,336 of them — rather than a real figure deflated with a guess.
 
-**What it found**, five-year windows, median nominal growth by starting size:
-8.6% under $100m, 7.2% to $1bn, 4.7% to $5bn, 3.4% to $25bn, 3.9% to $50bn,
-3.3% above. Real: 6.1%, 4.8%, 2.0%, 0.7%, 1.4%, 0.4%. **Growth falls as size
-rises, and the largest companies' real median is near zero.** The share
-reaching 15% a year nominal over five years falls from 41% of the smallest band
-to 2% of the largest.
+**The five bands Nihar approved** (STEP5_BUILD_PLAN D-1): starting revenue
+under $0.5bn, $0.5bn–$2bn, $2bn–$5bn, $5bn–$25bn, $25bn and above, in nominal
+USD of the start year. Defined once, in `src/data/baseRateLookup.ts`, which the
+builder and the screen both read. **The first build (12 November) used six bands
+of its own** — under $100m up to $50bn and above — and nothing recorded the
+change; it was found and restored on 22 December, and `verify:baserates` now
+holds the table to the approved list written out on its own. Every figure
+quoted from the first build is superseded.
 
-Those figures are ours, built from the filings. `BASE_RATE_SPEC`'s key findings
-from Mauboussin and others are cited on the method page and **never combined
-with these** — different universes, periods and bases.
+**Counts are of periods, not companies.** A company with a long record supplies
+one period per starting year, so periods overlap and the effective sample is
+smaller than N (rule 13). Each group also records how many distinct companies
+it holds and the years its periods span.
+
+**A distribution, not only thresholds.** Each group stores how many periods fall
+in each tenth of a percentage point of growth (rounded down), so the lookup can
+count at the rate the screen prints, to one decimal. Rounding down keeps the
+count exact at every threshold on that grid, and the check holds the
+distribution to the threshold counts.
+
+**What it found** is published from the table itself, never typed: the tables on
+the method page (`/learn/how-often-companies-grow-this-fast/`) are filled from
+`baseRates.json` when the site is built, and the suite reads each cell of the
+built page back against the table. **Growth does not fall evenly with size** —
+five years before inflation, the $25bn-and-above median sits above the
+$5bn–$25bn one — so no such claim is made. What holds in all four tables (five
+and ten years, before and after inflation), and is checked on every run: the
+smallest band has both the highest median and the largest share reaching 15% a
+year.
+
+### The cross-check against published studies (D3)
+
+**Not quantified, on purpose.** The plan asks for our medians and shares beside
+the published studies' (Mauboussin, Callahan and Majd's *The Base Rate Book*,
+2016; Chan, Karceski and Lakonishok, 2003), each with its own universe stated.
+On 22 December 2026 none of the book's figures could be read at source — every
+copy of the PDF tried refused the connection or no longer exists — and an
+outside check of Nihar's found the figures `BASE_RATE_SPEC` had recorded from
+it wrong or unconfirmable. So no published figure is quoted here or on the
+site. The studies are named on the method page, with the statement that their
+figures are not reproduced or mixed with ours. The comparison waits for a copy
+of the book that can be read and quoted with its page.
+
+What can be said without their numbers is why ours would differ: ours is every
+US filer in USD in the SEC's archive since XBRL, small and large, dead and
+alive, before and after inflation; the book's universe is its own, and the two
+are not the same population.
+
+### The lookup (D4)
+
+`src/data/baseRateLookup.ts` `baseRateFor(table, query)`. **The group is fixed
+before the answer is known** (rule 8): the band of the company's last reported
+revenue, five years, before inflation — the model's growth is nominal, so the
+comparison is too. The model's growth is read off the engine's forecast
+revenue (last reported year to the fifth forecast year), never recomputed from
+the drivers. It returns X, N, the distinct companies, the years the periods
+span, a 95% Wilson interval for the share, and the table's build date; or **too
+few comparable periods** below 30 (rule 12); or, for a company that is not an
+SEC filer reporting in USD, **base rates for its country are not yet
+available** (rule 3), with the US group only if the reader asks, labelled as a
+reference — and not even then for a company reporting in another currency,
+because placing it in a dollar band would need an exchange rate the table does
+not use. Sector narrowing (optional in the plan) is not built: the table holds
+no sector.
+
+### On the valuation screen (D5)
+
+`src/components/baseRatePanel.tsx`, a section after "What the price assumes".
+The valuation screen has no revenue growth control of its own — that adjuster
+is in the three-statement view — so the panel states the model's growth first
+and then the count. Every word it shows comes from `describeBaseRate`, so the
+suite can read all of it: the count and its denominator, a bar of N filled X in
+the palette's neutral read colour, the group and years, the companies behind
+the periods, the interval, what it does not say (rule 16), the acquisitions
+line (rule 10) and the build date (rule 14). No verdict word (rule 15) and no
+advice word. It is not shown for a model the engine refused. The 197KB table is
+fetched only when the section is on screen. The tearsheet half of D5 waits for
+the tearsheet itself (build step 6). By-decade figures (rule 14) are not shown:
+the periods start between 2004 and 2021, too few decades to split.
+
+### The method page (D6)
+
+`content/explainers/how-often-companies-grow-this-fast.md`, served at
+`/learn/how-often-companies-grow-this-fast/`. What the figure says and does not,
+where the data comes from (survivors and the dead both included), the fixed
+group, periods versus companies, before and after inflation, acquisitions, the
+four tables, and the studies named but not reproduced. Its figures are
+placeholders filled from the table at build (`src/data/baseRateProse.ts`), and
+a placeholder nothing fills stops the build. On this page alone, "unrealistic",
+"aggressive" and "cautious" are allowed past the word check (Nihar, 22
+December 2026), where the page says it does not make that judgement.
 
 ---
 

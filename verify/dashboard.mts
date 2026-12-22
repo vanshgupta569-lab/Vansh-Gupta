@@ -2655,6 +2655,72 @@ function reportContrast() {
   }
 }
 
+/**
+ * HOW OFTEN COMPANIES GREW THIS FAST, ON THE VALUATION SCREEN (step 5, D5).
+ *
+ * The figures on screen are compared with figures worked out here by a route
+ * that shares nothing with the screen's: the engine's own model of the paper
+ * company gives the five-year growth, the band is chosen from the approved
+ * limits written out below, and the count is summed straight from the table.
+ * And the bar is the palette's neutral read colour, the colour the panel's own
+ * sentences are set in — never red or green for a rate above or below anything
+ * (BASE_RATE_SPEC rule 15).
+ */
+async function checkBaseRateOnScreen(page: Page, modelData: any) {
+  console.log('\n=== how often companies grew this fast, on the valuation screen ===');
+  const M: any = buildModel(modelData);
+  const from = M.revenue[M.nH - 1];
+  const to = M.revenue[M.nH + 4];
+  const growth = Math.pow(to / from, 1 / 5) - 1;
+  const revenueUsd = from * 1_000_000;
+  const band =
+    revenueUsd < 0.5e9 ? 'under $0.5bn' : revenueUsd < 2e9 ? '$0.5bn–$2bn' : revenueUsd < 5e9 ? '$2bn–$5bn' : revenueUsd < 25e9 ? '$5bn–$25bn' : '$25bn and above';
+  const table = JSON.parse(fs.readFileSync(path.join(REPO, 'src', 'data', 'baseRates.json'), 'utf8'));
+  const cell = table.table.nominal[`5y|${band}`];
+  const step = Math.round(growth * 1000);
+  let wantX = 0;
+  for (const [s, count] of cell.dist) if (s >= step) wantX += count;
+
+  const panel = page.locator('[data-base-rate]').first();
+  const shown = await panel.waitFor({ timeout: 30_000 }).then(() => true).catch(() => false);
+  if (!shown) {
+    fail('the base-rate panel on the valuation screen', `a figure for ${band}`, 'no panel');
+    return;
+  }
+  await page.locator('[data-base-rate="rate"]').first().waitFor({ timeout: 30_000 }).catch(() => {});
+  const got: any = await page.evaluate(`(() => {
+    const p = document.querySelector('[data-base-rate]');
+    const fill = p && p.querySelector('[data-base-rate-bar] > div');
+    const sentence = p && p.querySelector('p.text-read');
+    return {
+      kind: p ? p.getAttribute('data-base-rate') : null,
+      x: (p && p.querySelector('[data-base-rate-x]') || {}).textContent || null,
+      n: (p && p.querySelector('[data-base-rate-n]') || {}).textContent || null,
+      text: p ? p.textContent : '',
+      fill: fill ? getComputedStyle(fill).backgroundColor : null,
+      read: sentence ? getComputedStyle(sentence).color : null,
+    };
+  })()`);
+  const num = (v: number) => v.toLocaleString('en-US');
+  if (got.kind !== 'rate') {
+    fail('the base-rate panel', `a figure for ${band}`, `"${got.kind}": ${String(got.text).slice(0, 90)}`);
+    return;
+  }
+  if (got.x !== num(wantX) || got.n !== num(cell.n)) {
+    fail('the count on the base-rate panel', `${num(wantX)} of ${num(cell.n)} (${band}, ${(step / 10).toFixed(1)}% a year)`, `${got.x} of ${got.n}`);
+  } else {
+    ok(`${got.x} of ${got.n}, the count worked out here for ${band} at ${(step / 10).toFixed(1)}% a year, N printed`);
+  }
+  if (!got.text.includes(band) || !got.text.includes(`${(step / 10).toFixed(1)}%`)) {
+    fail('the base-rate sentence', `the group (${band}) and the rate (${(step / 10).toFixed(1)}%) in words`, String(got.text).slice(0, 120));
+  }
+  if (!got.fill || got.fill !== got.read) {
+    fail('the bar on the base-rate panel', `the palette's read colour, ${got.read}`, String(got.fill));
+  } else {
+    ok(`the bar is ${got.fill}, the panel's own read colour, with no red or green for above or below anything`);
+  }
+}
+
 // ---- the loading screen, on a build slow enough to read --------------------
 //
 // The overlay is the one screen a reader sees on every single build and the one
@@ -6413,6 +6479,7 @@ try {
   const paper: any = buildCompanyFrom(paperPayload('valued'));
   await openFetched(page, PAPER_TICKER);
   await checkValued(page, `${PAPER_NAME}, derived`, paper.modelData, paper.currencySymbol || '$');
+  await checkBaseRateOnScreen(page, paper.modelData);
   await readContrast(page, 'the analysis screen, derived');
   // Saving and reopening, on the derived company: it came through the figures
   // screen with a line moved to another head, so there is a judgement to carry.

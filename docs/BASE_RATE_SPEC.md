@@ -6,6 +6,8 @@ Compiled 25 October 2026 from research on Mauboussin's The Base Rate Book (2016)
 When a user assumes a growth rate (e.g. 15% revenue CAGR for 5 years), show how many companies in a comparable group actually achieved it in the past: "X of N companies". A fact about a group's history, never a forecast for this company and never a verdict on the assumption.
 
 ## Key findings (for the method page and ⓘ text; cite, never mix)
+**UNCONFIRMED — none of these figures is shown anywhere (22 December 2026).** None could be read at source in this repository (every copy of the book tried was unreachable), and an outside check of Nihar's found draft figures wrong or unconfirmable against the book (for example, its Exhibit 2, page 22, gives 4.9% where a draft said about 6.1%). The method page names the studies without their numbers. A figure below may be quoted only once it has been checked against its page.
+
 - Mauboussin 2016 (top 1,000 global companies since 1950, real growth, grouped by starting sales): 3-year real CAGR median 5.4%, mean 8.1%, standard deviation 18.7%; for companies above $25bn sales the 5-year median is about 2.0%; about 20% shrink in real terms over 5 years. Share reaching ≥15% real CAGR over 5 years: about 14% overall, 5% above $25bn, 3% above $50bn (arithmetic on the appendix counts; bin convention UNCONFIRMED).
 - Growth is weakly persistent (1-year correlation 0.30; 3-year 0.17); gross profitability is highly persistent (0.95 one year, 0.82 five years); excess returns fade, about half gone in 4–5 years for a typical IT company.
 - 2021 update: Russell 3000, nominal, five industries; 2026 update: US, nominal and real; narrowing the group shrinks the sample fast (19,264 → 350).

@@ -1026,6 +1026,169 @@ for (const [key, what, sname] of [['da', 'D&A', 'K sweep: switch OFF, depreciati
 }
 
 
+// ---------------------------------------------------------------------------
+// THE BASE RATES: THE LOOKUP, ITS WORDS, AND THE METHOD PAGE (step 5, D4–D6)
+// ---------------------------------------------------------------------------
+//
+// The table's own arithmetic is `verify:baserates`. This is what is built on
+// it: the lookup that picks a group and counts, the sentences the valuation
+// page shows, and the method page's figures. Each is held to something it
+// cannot agree with by construction:
+//
+//   - THE GROUP IS FIXED BY SIZE ALONE (rule 8). For five companies across
+//     ninety growth rates, the group never moves with the answer.
+//   - THE COUNT AGREES WITH THE TABLE'S OWN THRESHOLD COUNTS, which the builder
+//     made from the raw periods by a different route from the distribution the
+//     lookup reads.
+//   - BELOW 30 PERIODS, NO FIGURE (rule 12): 29 refused, 30 shown, on a table
+//     built here for the purpose.
+//   - OUTSIDE THE UNIVERSE, NO US FIGURE (rule 3) unless asked for, and then
+//     labelled.
+//   - NO VERDICT WORD (rule 15) and no advice word in anything the panel can
+//     say; on the method page, Nihar's three exceptions only.
+//   - THE METHOD PAGE'S TABLES ARE THE TABLE: every cell read back off the
+//     built page and compared with the table's own values.
+{
+  console.log('\n=== the base rates: the lookup, its words and the method page ===');
+  const BR: any = await import(`file:///${REPO}/src/data/baseRateLookup.ts`);
+  const PROSE: any = await import(`file:///${REPO}/src/data/baseRateProse.ts`);
+  const S: any = await import(`file:///${REPO}/src/data/screener.ts`);
+  const t = JSON.parse(fs.readFileSync(path.join(REPO, 'src', 'data', 'baseRates.json'), 'utf8'));
+  const faults: string[] = [];
+  const say5 = (m: string) => faults.push(m);
+  const usq = (revenue: number, cagr: number) => ({ source: 'SEC EDGAR', currency: 'USD', startRevenueUsd: revenue, cagr });
+
+  // ---- the bands, and their edges
+  const labels = BR.BAND_LIMITS.map(([l]: [string]) => l);
+  if (JSON.stringify(labels) !== JSON.stringify(t.bands)) say5(`the lookup's bands ${JSON.stringify(labels)} are not the table's ${JSON.stringify(t.bands)}`);
+  for (const [revenue, want] of [
+    [499_999_999, 'under $0.5bn'], [500_000_000, '$0.5bn–$2bn'], [1_999_999_999, '$0.5bn–$2bn'], [2e9, '$2bn–$5bn'],
+    [5e9, '$5bn–$25bn'], [24_999_999_999, '$5bn–$25bn'], [25e9, '$25bn and above'],
+  ] as [number, string][]) {
+    if (BR.bandFor(revenue) !== want) say5(`revenue of $${revenue.toLocaleString('en-US')} falls in "${BR.bandFor(revenue)}", not "${want}"`);
+  }
+
+  // ---- the group is fixed, and the count is the table's
+  let asked = 0;
+  for (const revenue of [1e8, 1e9, 3e9, 1e10, 1e11]) {
+    const band = BR.bandFor(revenue);
+    const cell = t.table.nominal[`5y|${band}`];
+    for (let step = -300; step <= 600; step += 10) {
+      asked++;
+      const r = BR.baseRateFor(t, usq(revenue, step / 1000));
+      if (r.kind !== 'rate') { say5(`$${revenue.toLocaleString('en-US')} at ${step / 10}%: no figure (${r.kind})`); continue; }
+      if (r.band !== band || r.horizon !== 5 || r.basis !== 'nominal' || r.n !== cell.n) {
+        say5(`$${revenue.toLocaleString('en-US')} at ${step / 10}%: compared with ${r.horizon}-year ${r.basis} "${r.band}" (N ${r.n}), not five-year nominal "${band}" (N ${cell.n})`);
+      }
+      const atThreshold = cell.atOrAbove[String(step / 1000)];
+      if (atThreshold !== undefined && atThreshold !== r.x) say5(`${band} at ${step / 10}%: the lookup counts ${r.x}, the table's own count is ${atThreshold}`);
+    }
+  }
+
+  // ---- the minimum: 29 refused, 30 shown
+  const tiny = (n: number) => ({
+    builtAt: t.builtAt, universe: t.universe, bands: t.bands,
+    table: { nominal: { '5y|$2bn–$5bn': { n, companies: 5, firstStart: 2010, lastEnd: 2020, dist: [[100, n]] } }, real: {} },
+  });
+  if (BR.baseRateFor(tiny(29), usq(3e9, 0.05)).kind !== 'tooFew') say5('a group of 29 periods was given a figure');
+  if (BR.baseRateFor(tiny(30), usq(3e9, 0.05)).kind !== 'rate') say5('a group of 30 periods was refused a figure');
+
+  // ---- the universe
+  const yahooEur = { source: 'Yahoo Finance', currency: 'EUR', country: 'Germany', startRevenueUsd: 3e9, cagr: 0.05 };
+  const outside = BR.baseRateFor(t, yahooEur);
+  if (outside.kind !== 'notAvailable' || !/Germany/.test(outside.message)) say5(`a German company got ${JSON.stringify(outside).slice(0, 90)}`);
+  if (BR.baseRateFor(t, { ...yahooEur, source: 'SEC EDGAR' }).kind !== 'notAvailable') say5('an SEC filer reporting in EUR got a US figure');
+  if (BR.baseRateFor(t, { ...yahooEur, useUsReference: true }).kind !== 'noAnswer') say5('a EUR company was placed in a US dollar band');
+  const ref = BR.baseRateFor(t, { ...yahooEur, currency: 'USD', useUsReference: true });
+  if (ref.kind !== 'rate' || ref.reference !== true) say5('a US reference group asked for was not given, or not labelled as one');
+  if (BR.baseRateFor(t, usq(3e9, 0.05)).reference !== false) say5('a US company was labelled a reference group');
+
+  // ---- the interval, worked by hand
+  const [lo, hi] = BR.wilson(5, 10);
+  if (Math.abs(lo - 0.236593) > 1e-5 || Math.abs(hi - 0.763407) > 1e-5) say5(`the Wilson interval for 5 of 10 is ${lo.toFixed(6)}–${hi.toFixed(6)}, not 0.236593–0.763407`);
+
+  // ---- every word the panel can say
+  const verdict = (text: string, allowed: string[] = []) => [
+    ...S.bannedWordsInCopy(text),
+    ...BR.BASE_RATE_VERDICT_WORDS.filter((w: string) => !allowed.includes(w) && new RegExp(`(^|[^a-z])${w}($|[^a-z])`, 'i').test(text)),
+  ];
+  const results = [
+    ...[1e8, 1e9, 3e9, 1e10, 1e11].flatMap((rev) => [-0.1, 0, 0.073, 0.15, 0.4].map((c) => [BR.baseRateFor(t, usq(rev, c)), c])),
+    [BR.baseRateFor(tiny(29), usq(3e9, 0.05)), 0.05], [outside, 0.05], [ref, 0.05],
+    [BR.baseRateFor(t, { ...yahooEur, useUsReference: true }), 0.05], [BR.baseRateFor(t, usq(-1, 0.05)), 0.05], [BR.baseRateFor(t, usq(3e9, null as any)), null],
+  ];
+  let sentences = 0;
+  for (const [r, c] of results as any[]) {
+    const w = BR.describeBaseRate(r, c);
+    for (const line of [w.label, w.model, ...w.lines].filter(Boolean)) {
+      sentences++;
+      const found = verdict(line);
+      if (found.length) say5(`the panel says ${found.join(', ')}: "${line}"`);
+    }
+    if (w.count && (w.count.n !== r.n || w.count.x !== r.x)) say5('the panel shows a count that is not the lookup\'s');
+  }
+
+  // ---- the method page
+  const md = fs.readFileSync(path.join(REPO, 'content', 'explainers', `${BR.METHOD_PAGE_SLUG}.md`), 'utf8');
+  const filled = PROSE.fillBaseRates(md, t);
+  const pageWords = filled.split('\n').filter((l: string) => !l.startsWith('|'));
+  for (const line of pageWords) {
+    const found = verdict(line, BR.METHOD_PAGE_ALLOWED_WORDS);
+    if (found.length) say5(`the method page says ${found.join(', ')}: "${line.slice(0, 80)}"`);
+  }
+  // Its one hand-written claim, checked against the table rather than trusted.
+  const claim = 'In each of these four tables, the smallest companies, under $0.5bn, have both the highest median growth and the largest share growing 15% a year or more.';
+  if (md.includes(claim)) {
+    if (PROSE.METHOD_TABLE_THRESHOLD !== 0.15) say5('the method page claims 15% while its tables count at another threshold');
+    for (const [h, basis] of [[5, 'nominal'], [5, 'real'], [10, 'nominal'], [10, 'real']] as [number, string][]) {
+      const cells = t.bands.map((b: string) => t.table[basis][`${h}y|${b}`]);
+      const share = (c: any) => c.atOrAbove['0.15'] / c.n;
+      if (Math.max(...cells.map((c: any) => c.median)) !== cells[0].median || Math.max(...cells.map(share)) !== share(cells[0])) {
+        say5(`the method page's claim about the smallest companies is false for the ${h}-year ${basis} table`);
+      }
+    }
+  }
+  // The built page's tables, cell by cell against the table.
+  const built = path.join(REPO, 'dist', 'learn', BR.METHOD_PAGE_SLUG, 'index.html');
+  let tableCells = 0;
+  if (!fs.existsSync(built)) say5(`the method page was not built at ${built}`);
+  else {
+    const html = fs.readFileSync(built, 'utf8').replace(/&amp;/g, '&');
+    const tables = [...html.matchAll(/<table>([\s\S]*?)<\/table>/g)].map((m) => m[1]);
+    const order: [number, string][] = [[5, 'nominal'], [5, 'real'], [10, 'nominal'], [10, 'real']];
+    if (tables.length !== order.length) say5(`the method page has ${tables.length} tables, not ${order.length}`);
+    tables.forEach((tbl, i) => {
+      const [h, basis] = order[i] ?? [];
+      const rows = [...tbl.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].slice(1).map((r) => [...r[1].matchAll(/<td>([\s\S]*?)<\/td>/g)].map((c) => c[1]));
+      rows.forEach((cells, j) => {
+        const band = t.bands[j];
+        const c = t.table[basis][`${h}y|${band}`];
+        const x = c.atOrAbove['0.15'];
+        const pc = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v * 100).toFixed(1)}%`;
+        const want = [band, c.n.toLocaleString('en-US'), c.companies.toLocaleString('en-US'), pc(c.median), `${pc(x / c.n)} (${x.toLocaleString('en-US')} of ${c.n.toLocaleString('en-US')})`];
+        tableCells += want.length;
+        if (JSON.stringify(cells) !== JSON.stringify(want)) say5(`the ${h}-year ${basis} row for ${band} reads ${JSON.stringify(cells)}, the table says ${JSON.stringify(want)}`);
+      });
+    });
+    const builtOn = new Date(t.builtAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    for (const vintage of [builtOn, t.filersRead.toLocaleString('en-US'), String(t.cpiCovers)]) {
+      if (!html.includes(vintage)) say5(`the method page does not cite the table's vintage: "${vintage}" is not on it`);
+    }
+  }
+
+  if (faults.length) {
+    totalProblems += faults.length;
+    console.log(`  PROBLEM: ${faults.length} faults in the base rates:`);
+    faults.slice(0, 8).forEach((f) => console.log(`           ${f}`));
+  } else {
+    console.log(
+      `  the group fixed by size across ${asked} questions and counting as the table does; 29 periods refused and 30 shown; ` +
+        `no US figure outside the universe unless asked and labelled; ${sentences} panel sentences with no verdict or advice word; ` +
+        `the method page's ${tableCells} table cells equal to the table, its one claim true, and its vintage cited`
+    );
+  }
+}
+
 // ---- the explainers are whole, and reachable -------------------------------
 //
 // Eight articles served as static HTML at /learn/<slug>/ rather than as screens
@@ -1067,7 +1230,12 @@ for (const [key, what, sname] of [['da', 'D&A', 'K sweep: switch OFF, depreciati
       const page = path.join(DIST, entry.slug, 'index.html');
       if (!fs.existsSync(page)) { bad++; console.log(`  PROBLEM: ${explainerPath(entry.slug)} was not built`); continue; }
       const html = fs.readFileSync(page, 'utf8');
-      const md = fs.readFileSync(path.join(CONTENT, `${entry.slug}.md`), 'utf8').replace(/\r\n/g, '\n');
+      // With the base-rate placeholders filled as the build fills them, so the
+      // method page's prose is looked for as it is actually published.
+      const md = (await import(`file:///${REPO}/src/data/baseRateProse.ts`)).fillBaseRates(
+        fs.readFileSync(path.join(CONTENT, `${entry.slug}.md`), 'utf8').replace(/\r\n/g, '\n'),
+        JSON.parse(fs.readFileSync(path.join(REPO, 'src', 'data', 'baseRates.json'), 'utf8'))
+      );
 
       // Every prose line of the source must be findable in the page. Compared
       // after the same escaping the generator applies, so an apostrophe or an

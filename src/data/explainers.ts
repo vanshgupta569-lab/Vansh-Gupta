@@ -2,17 +2,17 @@
 //
 // THE EXPLAINERS, AND WHY THEY ARE NOT PART OF THIS APPLICATION.
 //
-// Eight articles for a reader who arrives from a search engine having typed
+// Articles for a reader who arrives from a search engine having typed
 // "what is terminal value" — someone who has not heard of this site and has no
 // intention of valuing anything yet. The site itself is a single-page React
 // application served from one URL: every screen is a piece of state, there is no
 // router, and nothing about the address bar changes as a reader moves through
 // it. A crawler asking for any address gets the same empty `<div id="root">`.
 //
-// That is fine for an instrument. It is wrong for eight documents whose entire
+// That is fine for an instrument. It is wrong for documents whose entire
 // purpose is to be found.
 //
-// SO THE ARTICLES ARE NOT SCREENS. They are eight real HTML files, written at
+// SO THE ARTICLES ARE NOT SCREENS. They are real HTML files, written at
 // build time by `scripts/buildExplainers.mts` from the markdown in
 // `content/explainers/`, served at `/learn/<slug>/`, carrying their whole text
 // in the response. Reasons, in the order they weighed:
@@ -22,7 +22,7 @@
 //     — and which Bing, the social-preview fetchers and most of the crawlers
 //     now reading the web for language models do not, or do badly. A file
 //     containing the text needs none of them to be clever.
-//  2. The site has no router to add a route to. Giving eight documents a URL
+//  2. The site has no router to add a route to. Giving a handful of documents a URL
 //     would mean giving every screen a URL contract the application does not
 //     have and would then have to keep. That is a large change to an instrument
 //     in order to publish some prose.
@@ -107,12 +107,18 @@ export const EXPLAINERS: Explainer[] = [
     standfirst:
       'A valuation is a chain of judgements. Small, defensible differences in each one compound into very different answers.',
   },
+  {
+    slug: 'how-often-companies-grow-this-fast',
+    title: 'How often do companies grow this fast?',
+    standfirst:
+      'How often US companies of a similar size actually grew revenue at a given rate, where those figures come from, and what they cannot tell you.',
+  },
 ];
 
 /** Where an explainer is served. Trailing slash: it is a directory with an index. */
 export const explainerPath = (slug: string) => `/learn/${slug}/`;
 
-/** Where the index of all eight is served. */
+/** Where the index of every article is served. */
 export const EXPLAINERS_PATH = '/learn/';
 
 export default EXPLAINERS;
