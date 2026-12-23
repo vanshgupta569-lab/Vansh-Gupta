@@ -12,6 +12,7 @@ import { ImpliedByPrice } from './valuationExtras';
 import { BaseRatePanel } from './baseRatePanel';
 import {
   buildAssetApproach,
+  assetInputsFrom,
   RECOVERY_PRESETS,
   DEFAULT_RECOVERY,
 } from '../data/assetApproach';
@@ -217,6 +218,11 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
             viewMode === 'ANALYST' && company.engineBacked
               ? 'Analyst model, built by hand from the filings'
               : 'Derived model, assumptions taken from reported history',
+          // THE OTHER TWO APPROACHES AS THE SCREEN HAS THEM (job B6): the peer set
+          // the reader chose and the recovery rates they set, so the workbook's
+          // Valuation summary works from the same inputs as the page.
+          market: marketApproach,
+          assetInputs,
         };
 
         // THEIR FORMAT IF THEY HAVE GIVEN US ONE AND ASKED FOR IT, ours otherwise.
@@ -884,74 +890,23 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
     }
   }, [activeSource, drivers, displayPrice, bankModel, integrityRefused]);
 
-  const assetApproach: AssetApproachResult | null = useMemo(() => {
-    // Two sources of a reported balance sheet, in order of preference.
-    //
-    // 1. The filings as fetched. These carry goodwill and intangibles, so the
-    //    tangible book measure can be computed.
-    // 2. Failing that, the engine's own historical columns. A hand-built model
-    //    has no fetched statements behind it, and its data file does not carry
-    //    a goodwill line, so tangible book is reported as not disclosed rather
-    //    than guessed. Everything else still works.
+  // WHAT THE ASSET APPROACH IS BUILT FROM, in one place (`assetInputsFrom`),
+  // so the screen and the workbook's Valuation summary read the same balance
+  // sheet and the same share count.
+  const assetInputs = useMemo(() => {
     if (integrityRefused) return null;
-    const raw = derivedSource?.rawStatements ?? activeSource?.rawStatements;
-    let lastReported: any = null;
-
-    if (Array.isArray(raw) && raw.length) {
-      lastReported = raw[raw.length - 1];
-    } else if (baseBuild?.model?.balanceSheet) {
-      const B = baseBuild.model.balanceSheet;
-      const i = (baseBuild.model.nH ?? 0) - 1;
-      const at = (series: any) =>
-        Array.isArray(series) && typeof series[i] === 'number' && isFinite(series[i])
-          ? series[i]
-          : null;
-      const sumOf = (...vals: (number | null)[]) => {
-        const present = vals.filter((v): v is number => typeof v === 'number');
-        return present.length ? present.reduce((a, b) => a + b, 0) : null;
-      };
-      lastReported = {
-        fiscalYear: activeSource?.meta?.historicalYears?.[i] ?? null,
-        cash: at(B.cashAndSecurities),
-        receivables: at(B.accountsReceivable),
-        inventory: at(B.inventory),
-        currentAssets: sumOf(
-          at(B.cashAndSecurities),
-          at(B.accountsReceivable),
-          at(B.inventory),
-          at(B.deferredTaxAssets),
-          at(B.otherCurrentAssets)
-        ),
-        ppeNet: at(B.propertyPlantEquipment),
-        totalAssets: at(B.totalAssets),
-        totalLiabilities: at(B.totalLiabilities),
-        goodwill: null,
-        intangibles: null,
-      };
-    }
-
-    if (!lastReported) return null;
-    // Share counts arrive from the filings as raw counts; every money figure is
-    // in millions. Divide so the two are in the same units before dividing one
-    // by the other.
-    const rawShares =
-      typeof lastReported?.dilutedShares === 'number'
-        ? lastReported.dilutedShares
-        : null;
-    const sharesInMillions =
-      typeof rawShares === 'number' && isFinite(rawShares) && rawShares > 0
-        ? rawShares / 1e6
-        : subjectTrailing?.dilutedShares ?? null;
-    try {
-      return buildAssetApproach(
-        lastReported,
-        sharesInMillions,
-        recoveryRates,
-        Boolean(bankModel) || Boolean(company.residualIncome?.applicable)
-      );
-    } catch {
-      return null;
-    }
+    const inputs = assetInputsFrom(
+      derivedSource?.rawStatements ?? activeSource?.rawStatements,
+      baseBuild?.model,
+      activeSource?.meta?.historicalYears,
+      subjectTrailing?.dilutedShares ?? null
+    );
+    if (!inputs) return null;
+    return {
+      ...inputs,
+      recovery: recoveryRates,
+      isFinancial: Boolean(bankModel) || Boolean(company.residualIncome?.applicable),
+    };
   }, [
     integrityRefused,
     derivedSource,
@@ -962,6 +917,20 @@ export const TerminalDashboard: React.FC<TerminalDashboardProps> = ({
     bankModel,
     company.residualIncome,
   ]);
+
+  const assetApproach: AssetApproachResult | null = useMemo(() => {
+    if (!assetInputs) return null;
+    try {
+      return buildAssetApproach(
+        assetInputs.reported,
+        assetInputs.shares,
+        assetInputs.recovery,
+        assetInputs.isFinancial
+      );
+    } catch {
+      return null;
+    }
+  }, [assetInputs]);
 
   // ---- THE VALUATION SUMMARY (build step 5, job B1) ---------------------
   //

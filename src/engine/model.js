@@ -1796,6 +1796,12 @@ export function buildDCF(model, data) {
     growth: d.sensitivity.growthSteps.map((s) => d.longTermGrowthRate + s),
     multiple: d.sensitivity.multipleSteps.map((s) => d.exitEbitdaMultiple + s),
   };
+  // The steps themselves, so the workbook's Valuation summary flexes the same
+  // assumptions by the same amounts rather than keeping a copy of them.
+  R.sensitivitySteps = {
+    growth: [...d.sensitivity.growthSteps],
+    multiple: [...d.sensitivity.multipleSteps],
+  };
 
   return R;
 }

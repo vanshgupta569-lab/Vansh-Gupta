@@ -20,6 +20,7 @@ import { checkHouseTemplate } from './houseTemplate.mts';
 import { checkHeads } from './heads.mts';
 import { checkEbitdaBridge } from './ebitdaBridge.mts';
 import { checkSavedModel } from './savedModel.mts';
+import { approachInputsFor, checkSummarySheet, expectedRows } from './summarySheet.mts';
 import { createRequire } from 'node:module';
 import { HyperFormula } from 'hyperformula';
 
@@ -78,11 +79,17 @@ async function readBack(wb: any) {
     if (at < 0) throw new Error(`the DCF sheet has no row labelled ${re}`);
     rows[key] = at;
   }
-  return (key: keyof typeof LABELS) =>
+  const at = (key: keyof typeof LABELS) =>
     hf.getCellValue({ sheet: id, row: rows[key], col: colIdx(VALUE_COL) }) as number;
+  return { at, hf, sheets };
 }
 
-interface Case { ticker: string; name: string; model: any; dcf: any; source: any; symbol: string }
+interface Case {
+  ticker: string; name: string; model: any; dcf: any; source: any; symbol: string;
+  /** The reader's drivers the model was built on; absent for the curated file. */
+  drivers?: any;
+  curated?: boolean;
+}
 
 const cases: Case[] = [];
 const asked = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -93,7 +100,7 @@ if (!asked.length || asked.includes('AAPL-curated')) {
   const M = buildModel(AAPL);
   cases.push({
     ticker: 'AAPL-curated', name: 'Apple Inc. (curated)', model: M, dcf: buildDCF(M, AAPL),
-    source: { meta: { source: 'curated' }, rawStatements: [] }, symbol: '$',
+    source: { meta: { source: 'curated' }, rawStatements: [] }, symbol: '$', curated: true,
   });
 }
 
@@ -111,7 +118,7 @@ if (fs.existsSync(PAYLOADS)) {
     const drivers = { ...rec.defaultDrivers, ...defaultDriversFor(src) };
     if (calculateDCFFor(src, drivers, rec.price || null).applicable === false) continue;
     const { model, dcf } = buildFullModel(src, drivers);
-    cases.push({ ticker: t, name: payload.name || t, model, dcf, source: src, symbol: payload.currencySymbol || '$' });
+    cases.push({ ticker: t, name: payload.name || t, model, dcf, source: src, symbol: payload.currencySymbol || '$', drivers });
   }
 }
 
@@ -125,17 +132,24 @@ let checked = 0;
 let contractChecked = 0;
 const contractProblems: string[] = [];
 const problems: string[] = [];
+const summary = { problems: [] as string[], workbooks: 0, rows: 0, edits: 0, landed: 0, apart: 0 };
 
 for (const c of cases) {
   let at: (key: 'perpetuity' | 'exit' | 'netDebt' | 'normalised') => number;
   let wbForContract: any;
+  let readBackFull: Awaited<ReturnType<typeof readBack>>;
+  // The other two approaches, built as the screen builds them, so the
+  // Valuation summary sheet has all three rows to be checked against.
+  const approaches = approachInputsFor(c.model, c.dcf, c.source);
   try {
     const wb = await buildWorkbook({
       model: c.model, dcf: c.dcf, source: c.source,
       companyName: c.name, ticker: c.ticker, currencySymbol: c.symbol,
       unitLabel: `${c.symbol} millions`, modelLabel: 'Verification run',
+      market: approaches.market, assetInputs: approaches.assetInputs,
     });
-    at = await readBack(wb);
+    readBackFull = await readBack(wb);
+    at = readBackFull.at;
     wbForContract = wb;
   } catch (e: any) {
     problems.push(`${c.ticker}: workbook build or recalculation failed - ${e.message.slice(0, 70)}`);
@@ -197,6 +211,32 @@ for (const c of cases) {
         `normalised terminal ${at('normalised').toFixed(0)} vs ${c.dcf.normalisedFCF.toFixed(0)}`
     );
   }
+
+  // ---- THE VALUATION SUMMARY SHEET (job B6) ------------------------------
+  // Last, because its first-edit test edits the recalculated workbook.
+  {
+    const want = expectedRows(c, approaches.market, approaches.asset, approaches.marketApart);
+    const r = checkSummarySheet(c.ticker, readBackFull.hf, readBackFull.sheets, want.rows, want.overlap, want.atHigherRate, want.apartOverlap);
+    summary.problems.push(...r.problems);
+    summary.workbooks++;
+    summary.rows += r.rows;
+    summary.edits += r.edits;
+    summary.landed += r.landed;
+    summary.apart += r.apart;
+  }
+}
+
+console.log(
+  `valuation summary: ${summary.rows} approach rows in ${summary.workbooks} workbooks recalculated to the ` +
+    `screen's figures; ${summary.edits} first edits each moved the rows they feed and no other, and after ` +
+    `the discount rate was raised ${summary.landed} income rows landed on the engine's own figures at that rate; ` +
+    `with the peers moved apart the sentence that the ranges do not overlap appeared in ${summary.apart}, as on the screen` +
+    (summary.problems.length ? '' : ' \u2014 every row a live formula')
+);
+if (summary.problems.length) {
+  console.log(`\nPROBLEMS WITH THE VALUATION SUMMARY SHEET: ${summary.problems.length}`);
+  for (const p of summary.problems.slice(0, 20)) console.log(`  ${p}`);
+  process.exit(1);
 }
 
 // ---- SAVED MODELS -------------------------------------------------------

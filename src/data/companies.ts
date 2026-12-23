@@ -641,6 +641,14 @@ export function valuationBandsWithRefusal(
   }
 }
 
+/**
+ * THE TWO INCOME ROWS' NAMES, once: the screen's bars and the workbook's
+ * Valuation summary both print them, and two spellings of one row would read
+ * as two rows.
+ */
+export const PERPETUITY_BAND_LABEL = 'Income — DCF, perpetuity growth';
+export const EXIT_BAND_LABEL = 'Income — DCF, EV / EBITDA exit multiple';
+
 export function valuationBandsFor(
   source: any,
   drivers: ValuationDrivers,
@@ -671,7 +679,7 @@ export function valuationBandsFor(
       const growthPct = (d.dcf.longTermGrowthRate ?? 0) * 100;
       const step = (d.dcf.sensitivity.growthSteps.slice(-1)[0] ?? 0.01) * 100;
       bands.push({
-        label: 'Income — DCF, perpetuity growth',
+        label: PERPETUITY_BAND_LABEL,
         low: Math.min(...growthValues),
         high: Math.max(...growthValues),
         point: r(D.perpetuity.valuePerShare, 2),
@@ -690,7 +698,7 @@ export function valuationBandsFor(
         // exit`, and a bare `exit` is on the banned list: `exit` is a
         // recommendation, and only the fixed phrase `exit multiple` is
         // exempt. Found by job B4's scan over every row string.
-        label: 'Income — DCF, EV / EBITDA exit multiple',
+        label: EXIT_BAND_LABEL,
         low: Math.min(...multipleValues),
         high: Math.max(...multipleValues),
         point: r(D.exitMultipleValuation.valuePerShare, 2),

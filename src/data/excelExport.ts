@@ -66,6 +66,8 @@
 
 import ExcelJS from 'exceljs';
 import { addSupportingSheets } from './excelSheets';
+import { buildValuationSummarySheet, type AssetInputs } from './excelSummarySheet';
+import type { MarketApproachResult } from './marketApproach';
 import { enableIterativeCalculation } from './excelIterativeCalc';
 import { NOT_REPORTED_FIELDS } from './deriveModel.js';
 
@@ -148,6 +150,19 @@ export interface ExportInput {
   currencySymbol: string;
   unitLabel: string;
   modelLabel: string;
+  /**
+   * The market approach as the screen built it, from the peer set the reader
+   * chose. Absent where there is no peer set, and the Valuation summary then
+   * says so in the screen's words.
+   */
+  market?: MarketApproachResult | null;
+  /**
+   * What the screen's asset approach is built from (`assetInputsFrom`), with
+   * the reader's recovery rates. The sheet lays these out as inputs and works
+   * the measures from them in formulas, so a changed recovery rate moves the
+   * row in the file as it does on the page.
+   */
+  assetInputs?: AssetInputs | null;
 }
 
 export async function buildWorkbook(input: ExportInput): Promise<ExcelJS.Workbook> {
@@ -160,6 +175,8 @@ export async function buildWorkbook(input: ExportInput): Promise<ExcelJS.Workboo
     currencySymbol,
     unitLabel,
     modelLabel,
+    market,
+    assetInputs,
   } = input;
 
   const wb = new ExcelJS.Workbook();
@@ -2008,8 +2025,15 @@ export async function buildWorkbook(input: ExportInput): Promise<ExcelJS.Workboo
   // One assumption moved, everything else held. Not a margin of error: the two
   // are not additive and the perpetuity formula is not symmetric, so each end
   // is shown as the value it produces.
-  const perShareAtGrowth = (g: string) =>
-    `((${F}${DR.pvSum}+${F}${DR.normalised}*(1+${g})/(${F}${DR.wacc}-${g})*${L(fLast)}${DR.factor})-${F}${DR.netDebt}-${F}${DR.minority}-${F}${DR.preferred})/${F}${DR.shares}`;
+  //
+  // `S` is the sheet prefix: empty on this sheet, `DCFModel!` where the
+  // Valuation summary uses the same formula, so the two cannot drift apart.
+  const perShareAtGrowth = (g: string, S = '') =>
+    `((${S}${F}${DR.pvSum}+${S}${F}${DR.normalised}*(1+${g})/(${S}${F}${DR.wacc}-${g})*${S}${L(fLast)}${DR.factor})-${S}${F}${DR.netDebt}-${S}${F}${DR.minority}-${S}${F}${DR.preferred})/${S}${F}${DR.shares}`;
+  // The exit multiple moved and the discount rate held: the engine's grid
+  // along its base row (`valuePerShare` in model.js), as the summary reads it.
+  const perShareAtMultiple = (m: string, S = '') =>
+    `((${S}${F}${DR.pvSum}+${m}*${S}${F}${DR.finalEbitda}*${S}${L(fLast)}${DR.factor})-${S}${F}${DR.netDebt}-${S}${F}${DR.minority}-${S}${F}${DR.preferred})/${S}${F}${DR.shares}`;
   // Written out year by year rather than as SUMPRODUCT over a negated range,
   // which does not evaluate: the forecast is five columns, so the explicit sum
   // is both safe and readable in the cell.
@@ -2129,6 +2153,37 @@ export async function buildWorkbook(input: ExportInput): Promise<ExcelJS.Workboo
     FONT,
   });
 
+  // =========================================================================
+  // VALUATION SUMMARY (build step 5, job B6)
+  // =========================================================================
+  // The side-by-side table, every low, point and high a formula. See
+  // src/data/excelSummarySheet.ts.
+  buildValuationSummarySheet({
+    DR,
+    R,
+    F,
+    L,
+    lastHistoricalCol: L(cOf(nH - 1)),
+    refusal,
+    steps: (D as any)?.sensitivitySteps ?? null,
+    perShareAtGrowth: (g: string) => perShareAtGrowth(g, 'DCFModel!'),
+    perShareAtMultiple: (m: string) => perShareAtMultiple(m, 'DCFModel!'),
+    market: market ?? null,
+    assetInputs: assetInputs ?? null,
+    companyName,
+    currencySymbol,
+    UNIT,
+    newSheet,
+    title,
+    band,
+    label,
+    styleInput,
+    styleCalc,
+    fmt: { PCT1, MULT, money, money2 },
+    colors: { OXBLOOD, WHITE, GREY },
+    FONT,
+  });
+
   // Tab order. ExcelJS ignores a sort of the worksheets array, so each sheet is
   // given an explicit position instead.
   const order = [
@@ -2146,6 +2201,9 @@ export async function buildWorkbook(input: ExportInput): Promise<ExcelJS.Workboo
     'Cash Flow',
     'Annexures',
     'DCFModel',
+    // After the DCF (approved B-2, 4 November 2026). A sheet of its own, so no
+    // row on any sheet that existed before it moves.
+    'Valuation summary',
     'Ratios',
     'Checks',
     'Sources',

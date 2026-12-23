@@ -3178,10 +3178,50 @@ with the row. The bands are unlevered free cash flow, discounting, perpetuity
 growth, exit multiple, the bridge, and what rests on the terminal value, each
 with a blank row above it.
 
-**The sheets.** Cover, Assumptions, 3-StatementModel, DCFModel, the filed
-statements, annexures, ratios, Checks and Sources. The Checks sheet tests that
-reported operating income, pretax income and net income tie to the filing and
-that the balance sheet balances in every year.
+**The sheets.** Cover, Assumptions, 3-StatementModel, DCFModel, Valuation
+summary, the filed statements, annexures, ratios, Checks and Sources. The Checks
+sheet tests that reported operating income, pretax income and net income tie to
+the filing and that the balance sheet balances in every year.
+
+### The Valuation summary sheet
+
+`excelSummarySheet.ts`, build step 5 job B6, 23 December 2026. The valuation
+screen's side-by-side table, in the file (`VALUATION_SIDE_BY_SIDE_SPEC` rule 12):
+one row per approach with its low, point and high, shown side by side and never
+combined. It sits after DCFModel (approval B-2, 4 November 2026) as a sheet of
+its own, so no row on any existing sheet moved.
+
+**Every figure on it is a formula** (`KI-4`), worked from cells a reader can
+change:
+
+- **Income.** Each row moves one terminal assumption by the engine's own steps
+  (`R.sensitivitySteps`: growth ±0.5 and ±1 point, the exit multiple ±0.5 and
+  ±1 turn) with the discount rate held. That is the base-rate row of the
+  engine's sensitivity grid, which the screen's bars read. The formulas are the
+  DCF sheet's own (`perShareAtGrowth`, and `perShareAtMultiple` beside it),
+  written once with a sheet prefix. Low and high are the lowest and highest
+  positive values; the point links to the DCF sheet's value for that method.
+- **Market.** The peers' 25th percentile, median and 75th percentile for each
+  multiple are laid out as inputs, as the screen used them, from the peer set
+  the reader chose. They are applied to the company's last reported EBITDA,
+  revenue and earnings on the model sheet, and bridged with the DCF sheet's net
+  debt, minority interests, preferred stock and share count. The low and high
+  are the union across multiples, a bound that could not be struck falling back
+  to its own point. The point is the median of the three points.
+- **Asset.** The last reported balance sheet and the filing's share count
+  (`assetInputsFrom`, the one definition the screen also reads) and the
+  reader's recovery rates are laid out as inputs, and book, tangible book, net
+  current asset and liquidation value per share are worked from them by the
+  formulas in `assetApproach.ts`. A line the filing does not give reads "not
+  reported" and counts as nothing in a sum, as the engine counts it; a measure
+  that needs the line itself is not computed, and says so beside it. The point
+  is shown only where one measure survives.
+
+**The words are the screen's.** Each row's name, the sentence under it, and the
+reason a refused approach gives come from `valuationSummary`, the function the
+page reads. A refused DCF writes the engine's own sentence in the income row and
+no figure. The "ranges do not overlap" sentence is a formula over the three
+ranges, so an edit that separates them writes it.
 
 ### The Assumptions sheet
 

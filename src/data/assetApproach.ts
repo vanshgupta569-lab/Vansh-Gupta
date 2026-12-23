@@ -425,8 +425,73 @@ export function buildAssetApproach(
   };
 }
 
+/**
+ * WHAT THE ASSET APPROACH IS BUILT FROM: the last reported balance sheet and
+ * the share count, in the same money units.
+ *
+ * One definition, read by the valuation screen, the workbook's Valuation
+ * summary and `verify/`, so the three cannot each assemble a different balance
+ * sheet and agree only by luck.
+ *
+ * Two sources of a reported balance sheet, in order of preference.
+ *
+ * 1. The filings as fetched. These carry goodwill and intangibles, so the
+ *    tangible book measure can be computed.
+ * 2. Failing that, the engine's own historical columns. A hand-built model has
+ *    no fetched statements behind it, and its data file does not carry a
+ *    goodwill line, so tangible book is reported as not disclosed rather than
+ *    guessed. Everything else still works.
+ *
+ * Share counts arrive from the filings as raw counts; every money figure is in
+ * millions. They are divided so the two are in the same units before one is
+ * divided by the other.
+ */
+export function assetInputsFrom(
+  rawStatements: any,
+  model: any,
+  historicalYears: any,
+  fallbackShares: number | null
+): { reported: any; shares: number | null } | null {
+  let reported: any = null;
+  if (Array.isArray(rawStatements) && rawStatements.length) {
+    reported = rawStatements[rawStatements.length - 1];
+  } else if (model?.balanceSheet) {
+    const B = model.balanceSheet;
+    const i = (model.nH ?? 0) - 1;
+    const at = (series: any) =>
+      Array.isArray(series) && isNum(series[i]) ? series[i] : null;
+    const sumOf = (...vals: (number | null)[]) => {
+      const present = vals.filter((v): v is number => isNum(v));
+      return present.length ? present.reduce((a, b) => a + b, 0) : null;
+    };
+    reported = {
+      fiscalYear: Array.isArray(historicalYears) ? historicalYears[i] ?? null : null,
+      cash: at(B.cashAndSecurities),
+      receivables: at(B.accountsReceivable),
+      inventory: at(B.inventory),
+      currentAssets: sumOf(
+        at(B.cashAndSecurities),
+        at(B.accountsReceivable),
+        at(B.inventory),
+        at(B.deferredTaxAssets),
+        at(B.otherCurrentAssets)
+      ),
+      ppeNet: at(B.propertyPlantEquipment),
+      totalAssets: at(B.totalAssets),
+      totalLiabilities: at(B.totalLiabilities),
+      goodwill: null,
+      intangibles: null,
+    };
+  }
+  if (!reported) return null;
+  const rawShares = isNum(reported?.dilutedShares) ? reported.dilutedShares : null;
+  const shares = isNum(rawShares) && rawShares > 0 ? rawShares / 1e6 : fallbackShares ?? null;
+  return { reported, shares };
+}
+
 export default {
   buildAssetApproach,
+  assetInputsFrom,
   DEFAULT_RECOVERY,
   FORCED_SALE,
   ORDERLY_WINDDOWN,

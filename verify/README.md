@@ -1649,6 +1649,7 @@ and skipped.
 | `sweep.mts` | One snapshot of what the site would show, per company. |
 | `compare.mts` | Two snapshots measured against each other. |
 | `workbook-vs-site.mts` | The workbook's value per share against the engine's. |
+| `summarySheet.mts` | The workbook's Valuation summary: each approach row recalculated against the screen's figure, and the first edit (the discount rate, the peers' multiples, total liabilities) moving the rows it feeds — the income rows onto the engine's own figures at the higher rate — and no other. With the peers moved apart, the "ranges do not overlap" sentence must appear as it does on the screen. The peer set is a test fixture. |
 | `dashboard.mts` | The rendered page against the engine, in a real browser. |
 | `heads.mts` | The head each filed line sits under: every single move checked field by field, the reported tie, and the figures the replaced feature published. |
 | `ebitdaBridge.mts` | Reported EBITDA, every adjustment and the three ties, in the model and in the written file. |
