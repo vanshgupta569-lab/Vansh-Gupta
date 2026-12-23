@@ -2681,6 +2681,68 @@ function reportContrast() {
  * least 24px tall, one price line; and a tapped row opens a bottom sheet with
  * what it rests on, which Esc closes.
  */
+/**
+ * KI-44: THE PRICE LINE PASSES BEHIND THE WORDS, NOT THROUGH THEM.
+ *
+ * Where the line falls depends on the price, so on one company at one width it
+ * may cross no words at all and a check of only that would pass with the fault
+ * back. So the line is MOVED onto the middle of every run of text in every
+ * row in turn, and the browser is asked what is on top there, with the line
+ * made hit-testable for the moment of asking (hit testing follows paint
+ * order). It must be the words, and the words must stand on an opaque ground:
+ * text drawn above the line on a transparent ground would still show the line
+ * through it. `crossed` counts the runs the line crosses at its real price.
+ */
+async function priceLineOverText(page: Page): Promise<{ rows: number; tested: number; crossed: number; through: string[] }> {
+  return page.evaluate(`(async () => {
+    const line = document.querySelector('#football [data-price-line]');
+    if (!line) return { rows: 0, tested: 0, crossed: 0, through: ['no price line'] };
+    const rows = [...document.querySelectorAll('#football [data-field-row]')];
+    const was = line.style.pointerEvents;
+    const at = line.style.left;
+    line.style.pointerEvents = 'auto';
+    let crossed = 0;
+    let tested = 0;
+    const through = [];
+    const opaque = (el, stop) => {
+      for (let e = el; e && e !== stop.parentElement; e = e.parentElement) {
+        const m = getComputedStyle(e).backgroundColor.match(/rgba?\\(([^)]+)\\)/);
+        if (!m) continue;
+        const p = m[1].split(',').map((x) => parseFloat(x));
+        if ((p.length < 4 ? 1 : p[3]) === 1) return true;
+      }
+      return false;
+    };
+    for (const r of rows) {
+      r.scrollIntoView({ block: 'center' });
+      await new Promise((ok) => requestAnimationFrame(() => ok()));
+      line.style.left = at;
+      const x = line.getBoundingClientRect().left + 0.5;
+      const host = line.parentElement.getBoundingClientRect();
+      const walker = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+      for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+        if (!t.textContent.trim()) continue;
+        const range = document.createRange();
+        range.selectNodeContents(t);
+        for (const b of range.getClientRects()) {
+          if (b.width < 2) continue;
+          if (b.left <= x && b.right >= x) crossed++;
+          const mid = b.left + b.width / 2;
+          line.style.left = (mid - host.left) + 'px';
+          tested++;
+          const top = document.elementFromPoint(mid, b.top + b.height / 2);
+          if (!top || top === line || !opaque(top, r)) {
+            through.push(r.getAttribute('data-label') + ': "' + t.textContent.trim().slice(0, 40) + '"');
+          }
+        }
+      }
+    }
+    line.style.pointerEvents = was;
+    line.style.left = at;
+    return { rows: rows.length, tested, crossed, through };
+  })()`);
+}
+
 async function checkValuationRangeViews(page: Page) {
   console.log('\n=== the valuation range: the table view, and the chart on a phone ===');
   const field = page.locator('#football').first();
@@ -2705,6 +2767,13 @@ async function checkValuationRangeViews(page: Page) {
   }
   if (priceLines === 1) ok('the chart draws one price line');
   else fail('the chart', 'one price line', `${priceLines}`);
+  {
+    const p = await priceLineOverText(page);
+    const w = page.viewportSize()?.width;
+    if (!p.tested) fail(`the price line at ${w}px (KI-44)`, 'words in the rows to test', 'none');
+    else if (p.through.length) fail(`the price line at ${w}px (KI-44)`, 'behind every word it crosses', p.through.slice(0, 3).join('; '));
+    else ok(`at ${w}px the price line, moved onto each of ${p.tested} runs of words in ${p.rows} rows, passes behind every one; at the market price it crosses ${p.crossed} (KI-44)`);
+  }
 
   // ---- THE TABLE --------------------------------------------------------
   const toggle = page.locator('#football [data-field-view]').first();
@@ -2760,6 +2829,12 @@ async function checkValuationRangeViews(page: Page) {
     if (g.labelBottom > g.barTop + 0.5) phone.push(`${g.label}: the label is not above its bar`);
     if (g.barW < g.w * 0.9) phone.push(`${g.label}: the bar is ${Math.round(g.barW)}px of a ${Math.round(g.w)}px row`);
     if (g.h < 24) phone.push(`${g.label}: the row is ${g.h.toFixed(0)}px tall`);
+  }
+  {
+    const p = await priceLineOverText(page);
+    if (!p.tested) fail('the price line at 390px (KI-44)', 'words in the rows to test', 'none');
+    else if (p.through.length) fail('the price line at 390px (KI-44)', 'behind every word it crosses', p.through.slice(0, 3).join('; '));
+    else ok(`at 390px the price line, moved onto each of ${p.tested} runs of words in ${p.rows} rows, passes behind every one; at the market price it crosses ${p.crossed} (KI-44)`);
   }
   const phoneLines = await page.locator('#football [data-price-line]').count();
   if (phoneLines !== 1) phone.push(`${phoneLines} price lines`);

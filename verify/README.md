@@ -1583,6 +1583,13 @@ least 24px tall and there is one price line; tapping a row opens a bottom sheet
 with its assumptions and exact figures, and Esc closes it. Dropping one row from
 the table fails it.
 
+**The price line passes behind the words** (`KI-44`). At 1400px and at 390px the
+market-price line is moved onto the middle of every run of words in every row
+in turn, and the browser is asked what is drawn on top there: it must be the
+words, on an opaque ground. Moving the line matters: at its real price it may
+cross nothing on the test company, and a check of only that would pass with the
+fault back. Taking the words off their ground fails it at both widths.
+
 Nothing leaves the machine: every call the site makes to `/api/*` is answered
 from the fixture, which is why this needs no payloads and no API keys. When it
 fails it writes the screen it stopped on to `verify/out/dashboard-failure.png`

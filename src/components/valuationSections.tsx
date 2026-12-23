@@ -52,6 +52,13 @@ interface FootballFieldProps {
   currencySymbol: string;
 }
 
+/**
+ * WORDS THE PRICE LINE PASSES BEHIND (KI-44): positioned above the line
+ * (`z-10`), on the panel ground the valuation section is drawn on, with a
+ * little room either side so the line stops short of the letters.
+ */
+const TEXT_OVER_LINE = 'relative z-20 bg-panel px-1.5 -mx-1.5';
+
 export const FootballField: React.FC<FootballFieldProps> = ({
   bands,
   approaches,
@@ -207,7 +214,14 @@ export const FootballField: React.FC<FootballFieldProps> = ({
       {/* One vertical line for the market price, drawn across every bar. It has
           to span the whole chart: a reader needs to see, at a glance, which
           bars the traded price falls inside and which it does not. Drawn as an
-          overlay on the same 0-100% scale the bars use, so it lines up. */}
+          overlay on the same 0-100% scale the bars use, so it lines up.
+
+          THE LINE PASSES BEHIND THE WORDS, NOT THROUGH THEM (KI-44). It ran
+          through the sentence under every bar on a phone and two of five on a
+          desktop, and a rule through text reads as text struck out. Every line
+          of words in a row sits on `TEXT_OVER_LINE`: the section's own panel
+          ground, above the line, so the line is knocked out where the words
+          are and drawn everywhere else. One line, one price, nothing moved. */}
       <div className="relative">
         <div
           data-price-line
@@ -260,10 +274,10 @@ export const FootballField: React.FC<FootballFieldProps> = ({
                 className="cursor-pointer -mx-2 px-2 py-1 transition-colors hover:bg-panel focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 mb-2" data-field-label>
-                  <span className="font-figure text-[13px] tracking-wider text-[#F2F0EA] uppercase">
+                  <span className={`font-figure text-[13px] tracking-wider text-[#F2F0EA] uppercase ${TEXT_OVER_LINE}`}>
                     {row.label}
                   </span>
-                  <span className="font-figure text-[13px] text-[#8A8A8F]">
+                  <span className={`font-figure text-[13px] text-[#8A8A8F] ${TEXT_OVER_LINE}`}>
                     {rangeText(row)}
                   </span>
                 </div>
@@ -300,7 +314,7 @@ export const FootballField: React.FC<FootballFieldProps> = ({
                   )}
                 </div>
 
-                <div className="font-sans text-[13px] leading-snug text-[#8A8A8F] mt-1.5">
+                <div className={`font-sans text-[13px] leading-snug text-[#8A8A8F] mt-1.5 w-fit max-w-full ${TEXT_OVER_LINE}`} data-field-sentence>
                   {row.detail}
                   {!isReference && !isPoint && hasPoint
                     ? ` · base case ${fmt(row.point as number)}`

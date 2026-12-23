@@ -30,7 +30,13 @@ mistakes and would never be fixed:
   anything else `KI-1`. The order of the table still says which matters most,
   but nothing outside this file should refer to an entry by its position.
 - Taken so far: `KI-1` to `KI-44`. **Next free: `KI-45`.** Retired, meaning
-  fixed and never to be reused: `KI-42` (`npm run verify:dashboard` would not run
+  fixed and never to be reused: `KI-44` (the market-price line on the
+  valuation range ran through the sentence under each bar, 2 of 5 rows at
+  1440px and 5 of 5 at 390px on the paper test company; found 23 December 2026
+  while building step 5 job B7 and fixed the same day by setting the words on
+  the panel ground above the line, so the line passes behind them; no figure
+  moved; the dashboard check moves the line onto every run of words at 1400px
+  and 390px), `KI-42` (`npm run verify:dashboard` would not run
   to the end on this machine, stopping on a timeout at a different place each
   time, and the failures landed on the figures screen. Blamed on a memory leak
   for three weeks and measured on 2026-12-05 to be nothing of the kind: node
@@ -310,37 +316,11 @@ commit were measured on the payload set of that date and say so.
 
 ## Defects, by valuation impact
 
-**One is open, as of 2026-12-23, and it moves no valuation.**
-
-### KI-44 — the valuation range's price line runs through the words under each bar
-
-**What is wrong.** On the valuation screen's range chart
-(`src/components/valuationSections.tsx`, `FootballField`), the market price is
-one vertical line drawn over the whole chart, and it runs through the sentence
-printed under each bar as well as through the bars. The chart also prints its
-own heading, "Football field" with "02 — valuation range", inside the section
-already headed "Valuation range", so the screen names the same thing twice.
-
-**How it was measured.** On the test company the dashboard check uses (Fenwick
-Paper Mills, the `valued` fixture), 23 December 2026, by testing whether the
-line's position falls inside each row's sentence: **2 of 5** rows at 1440px
-wide and **5 of 5** at 390px.
-
-**Who it affects.** Every company with a valuation; where the line lands
-depends on the price, so how many rows it crosses varies.
-
-**What it moves.** No figure. It is legibility and the first design principle:
-text with a rule through it reads as struck out.
-
-**Why it is not fixed yet.** It is the visual layer of the chart, which is
-`docs/VISUAL_BUILD_PLAN.md` job 9.22, the football field restyle (step 9);
-build step 5 job B7 added the table view and the row sheet and left the drawing
-alone so the restyle is done once. Found while building B7.
-
-`KI-42`, the browser check that would not finish, was the last entry before
-this one; its cause was measured rather than guessed. `KI-31` to `KI-39` were
-all fixed within eight days of each other, and the ID ledger above says what
-each retired number was.
+**Nothing is open, as of 2026-12-23.** `KI-44`, the price line through the
+words under the valuation range, was found and fixed the same day. `KI-42`, the
+browser check that would not finish, was the one before it; its cause was
+measured rather than guessed. `KI-31` to `KI-39` were all fixed within eight
+days of each other, and the ID ledger above says what each retired number was.
 
 **What the list being short does not mean.** It is not a claim that the model is
 right about everything, only that **nothing else is known to be wrong and left
