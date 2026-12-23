@@ -25,7 +25,7 @@
 //   EVERY CELL IS A BUTTON. That is what makes the evidence reachable by
 //   keyboard as well as by tap, and the arrow keys walk the grid.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, X } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import {
   financialsFor,
   evidenceFor,
@@ -36,7 +36,7 @@ import {
   type Statement,
 } from '../data/financials';
 import { Hint } from './figuresHint';
-import { EYEBROW, UI, BODY, Pill } from './instrument';
+import { EYEBROW, UI, BODY, Pill, SidePanel } from './instrument';
 
 const STATEMENTS: { key: Statement; label: string }[] = [
   { key: 'income', label: 'Income statement' },
@@ -330,40 +330,18 @@ export const FinancialsTab: React.FC<{ payload: any; ticker: string }> = ({ payl
 };
 
 /**
- * SCREEN DESIGN 8: a side panel on a desktop, a bottom sheet on a phone.
- *
- * One component for both, because they say the same thing in the same order and
- * two components would say two slightly different things within a month.
+ * SCREEN DESIGN 8: a side panel on a desktop, a bottom sheet on a phone, in the
+ * shell every such panel shares (`SidePanel`).
  */
 const EvidenceSheet: React.FC<{ evidence: Evidence; onClose: () => void }> = ({ evidence, onClose }) => (
-  <>
-    <div
-      className="fixed inset-0 z-40 bg-page/70 backdrop-blur-[2px]"
-      onClick={onClose}
-      aria-hidden="true"
-    />
-    <aside
-      role="dialog"
-      aria-label="Evidence for this figure"
-      data-evidence-sheet
-      className="fixed inset-x-0 bottom-0 z-50 max-h-[72vh] overflow-y-auto border-t border-line bg-panel px-5 py-5 sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[26rem] sm:border-l sm:border-t-0 sm:px-6 sm:py-6"
+    <SidePanel
+      ariaLabel="Evidence for this figure"
+      eyebrow="Evidence"
+      title={evidence.title}
+      closeLabel="Close the evidence"
+      onClose={onClose}
+      data={{ 'evidence-sheet': true }}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className={`${EYEBROW} text-quiet`}>Evidence</div>
-          <h2 className="font-display text-[var(--m-size-section)] font-semibold tracking-[-0.012em] text-ink mt-0.5">
-            {evidence.title}
-          </h2>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close the evidence"
-          className="shrink-0 border border-line p-1.5 text-muted hover:text-ink hover:border-quiet/60 transition-colors cursor-pointer"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
 
       <div className="mt-4 flex items-baseline gap-3">
         <span className="font-figure text-[1.5rem] leading-none tabular-nums text-ink">{evidence.value}</span>
@@ -462,8 +440,7 @@ const EvidenceSheet: React.FC<{ evidence: Evidence; onClose: () => void }> = ({ 
           </a>
         )}
       </div>
-    </aside>
-  </>
+    </SidePanel>
 );
 
 export default FinancialsTab;

@@ -16,6 +16,7 @@
 import React, { useMemo, useState } from 'react';
 import { ValuationBand } from '../data/companies';
 import { RATIO_DEFINITIONS } from '../data/ratios.js';
+import { EYEBROW, UI, BODY, SidePanel } from './instrument';
 
 // ---------------------------------------------------------------------------
 // FOOTBALL FIELD
@@ -96,15 +97,54 @@ export const FootballField: React.FC<FootballFieldProps> = ({
     return { min, max, span: max - min };
   }, [rows, marketPrice]);
 
+  // RULE 10 (job B7): the same rows as a table, so nothing on this chart is
+  // carried by colour or position alone, and the row a reader tapped, whose
+  // assumptions open in a panel (a bottom sheet on a phone).
+  const [asTable, setAsTable] = useState(false);
+  const [opened, setOpened] = useState<FieldBand | null>(null);
+
   if (!rows.length || !scale) return null;
 
   const pos = (value: number) =>
     Math.min(100, Math.max(0, ((value - scale.min) / scale.span) * 100));
 
+  // Rule 9: rounded on the chart and in the table, exact in the panel.
   const fmt = (value: number) =>
     `${currencySymbol}${value.toLocaleString(undefined, {
       maximumFractionDigits: value >= 1000 ? 0 : 2,
     })}`;
+  const exact = (value: number) =>
+    `${currencySymbol}${value.toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+
+  const hasPointOf = (row: FieldBand) => typeof row.point === 'number' && isFinite(row.point);
+  // One figure rather than a range is drawn as a tick and printed as one number.
+  const isPointRow = (row: FieldBand) => pos(row.high) - pos(row.low) < 0.9;
+  const rangeText = (row: FieldBand) =>
+    isPointRow(row) && hasPointOf(row) ? fmt(row.point as number) : `${fmt(row.low)} – ${fmt(row.high)}`;
+  const whereIsPrice = (row: FieldBand) =>
+    marketPrice >= row.low && marketPrice <= row.high
+      ? 'inside'
+      : marketPrice > row.high
+      ? 'above'
+      : 'below';
+  // The numbers a check reads off each row, the same on the chart and the table.
+  const rowData = (row: FieldBand) => ({
+    'data-variant': row.variant ?? 'income',
+    'data-label': row.label,
+    'data-low': String(row.low),
+    'data-high': String(row.high),
+    'data-point': hasPointOf(row) ? String(row.point) : '',
+    'data-range': rangeText(row),
+  });
+  const openOnKey = (row: FieldBand) => (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setOpened(row);
+    }
+  };
 
   return (
     <section className="border-t border-line pt-8 sm:pt-10">
@@ -129,12 +169,48 @@ export const FootballField: React.FC<FootballFieldProps> = ({
         own method gives when its main assumption is moved, nothing more.
       </p>
 
+      {/* RULE 10: THE SAME ROWS AS A TABLE. One button, the house's pressed
+          state, saying what pressing it will show. */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <span className={`${UI} text-quiet`}>Select a row to see what it rests on.</span>
+        <button
+          type="button"
+          aria-pressed={asTable}
+          data-field-view={asTable ? 'table' : 'chart'}
+          onClick={() => setAsTable((v) => !v)}
+          className={`h-9 sm:h-8 px-3 border text-[13px] cursor-pointer ${
+            asTable
+              ? 'bg-panel border-accent text-ink font-semibold'
+              : 'border-line-control text-muted hover:text-ink'
+          }`}
+        >
+          {asTable ? 'View as chart' : 'View as table'}
+        </button>
+      </div>
+
+      {asTable ? (
+        <FieldTable
+          rows={rows}
+          refused={approaches?.refused ?? []}
+          marketPrice={marketPrice}
+          fmt={fmt}
+          rangeText={rangeText}
+          hasPointOf={hasPointOf}
+          isPointRow={isPointRow}
+          rowData={rowData}
+          onOpen={setOpened}
+          openOnKey={openOnKey}
+        />
+      ) : (
+      <>
+
       {/* One vertical line for the market price, drawn across every bar. It has
           to span the whole chart: a reader needs to see, at a glance, which
           bars the traded price falls inside and which it does not. Drawn as an
           overlay on the same 0-100% scale the bars use, so it lines up. */}
       <div className="relative">
         <div
+          data-price-line
           className="pointer-events-none absolute top-0 bottom-0 w-px bg-[#F2F0EA]/70 z-10"
           style={{ left: `${pos(marketPrice)}%` }}
         />
@@ -150,16 +226,15 @@ export const FootballField: React.FC<FootballFieldProps> = ({
             // decision 4 forbids. Rule 5 allows a point only where there is no
             // honest range, so a row with a real range now arrives with
             // `point: null` and nothing is drawn for it.
-            const hasPoint = typeof row.point === 'number' && isFinite(row.point);
+            const hasPoint = hasPointOf(row);
             const pointPos = hasPoint ? pos(row.point as number) : 0;
-            const containsPrice = marketPrice >= row.low && marketPrice <= row.high;
             const isReference = row.variant === 'reference';
             // A method can produce one figure rather than a range: the asset
             // approach often has a single surviving measure. Drawing that as a
             // rectangle 0.6% wide looks like a rendering fault, so a single
             // value is drawn as a tick. The shape carries the meaning: a bar is
             // a range, a tick is one number.
-            const isPoint = right - left < 0.9;
+            const isPoint = isPointRow(row);
             const barTone =
               row.variant === 'reference'
                 ? 'bg-[#8A8A8F]/8 border-[#8A8A8F]/30'
@@ -173,19 +248,27 @@ export const FootballField: React.FC<FootballFieldProps> = ({
                 : 'bg-[#8B1E1E]/25 border-[#8B1E1E]/60';
 
             return (
-              <div key={row.label}>
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 mb-2">
+              <div
+                key={row.label}
+                role="button"
+                tabIndex={0}
+                aria-label={`${row.label}, ${rangeText(row)}. Show what it rests on`}
+                data-field-row
+                {...rowData(row)}
+                onClick={() => setOpened(row)}
+                onKeyDown={openOnKey(row)}
+                className="cursor-pointer -mx-2 px-2 py-1 transition-colors hover:bg-panel focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 mb-2" data-field-label>
                   <span className="font-figure text-[13px] tracking-wider text-[#F2F0EA] uppercase">
                     {row.label}
                   </span>
                   <span className="font-figure text-[13px] text-[#8A8A8F]">
-                    {isPoint && hasPoint
-                      ? fmt(row.point as number)
-                      : `${fmt(row.low)} – ${fmt(row.high)}`}
+                    {rangeText(row)}
                   </span>
                 </div>
 
-                <div className="relative h-7">
+                <div className="relative h-7" data-field-bar>
                   <div className="absolute inset-y-0 left-0 right-0 flex items-center">
                     <div className="h-px w-full bg-[#222228]" />
                   </div>
@@ -223,7 +306,7 @@ export const FootballField: React.FC<FootballFieldProps> = ({
                     ? ` · base case ${fmt(row.point as number)}`
                     : ''}
                   <span className="ml-2 text-[#8A8A8F]">
-                    · market price sits {containsPrice ? 'inside' : marketPrice > row.high ? 'above' : 'below'} this range
+                    · market price sits {whereIsPrice(row)} this range
                   </span>
                 </div>
               </div>
@@ -241,7 +324,7 @@ export const FootballField: React.FC<FootballFieldProps> = ({
       {approaches?.refused?.length ? (
         <div className="mt-6 space-y-4 border-t border-[#222228] pt-5">
           {approaches.refused.map((r) => (
-            <div key={r.variant}>
+            <div key={r.variant} data-field-refused={r.variant} data-label={r.label}>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 mb-1">
                 <span className="font-figure text-[13px] tracking-wider text-[#8A8A8F] uppercase">
                   {r.label}
@@ -263,6 +346,7 @@ export const FootballField: React.FC<FootballFieldProps> = ({
           <span>{fmt(scale.max)}</span>
         </div>
         <div
+          data-price-label
           className="absolute top-4 font-figure text-[12px] text-[#F2F0EA] whitespace-nowrap"
           style={{
             left: `${Math.min(88, Math.max(12, pos(marketPrice)))}%`,
@@ -272,6 +356,8 @@ export const FootballField: React.FC<FootballFieldProps> = ({
           market price {fmt(marketPrice)}
         </div>
       </div>
+      </>
+      )}
 
       {/* ---- RULES 7 AND 8 -------------------------------------------------
           The caption is fixed wording and comes from one constant, so this
@@ -285,7 +371,139 @@ export const FootballField: React.FC<FootballFieldProps> = ({
         </div>
       ) : null}
 
+      {/* RULE 10: A TAPPED ROW OPENS WHAT IT RESTS ON — a bottom sheet on a
+          phone, a side panel on a desktop — with its figures exact (rule 9). */}
+      {opened ? (
+        <SidePanel
+          ariaLabel={`What ${opened.label} rests on`}
+          eyebrow="Valuation range"
+          title={opened.label}
+          closeLabel="Close"
+          onClose={() => setOpened(null)}
+          data={{ 'field-sheet': opened.label }}
+        >
+          <dl className="mt-4 border-t border-line pt-3">
+            {(
+              [
+                ['Low', exact(opened.low)],
+                ...(hasPointOf(opened) ? [[opened.variant === 'reference' ? 'Price' : 'Point', exact(opened.point as number)]] : []),
+                ['High', exact(opened.high)],
+              ] as [string, string][]
+            ).map(([k, v]) => (
+              <div key={k} className="flex items-baseline justify-between gap-4 py-1">
+                <dt className={`${EYEBROW} text-quiet`}>{k}</dt>
+                <dd className="font-figure text-[15px] tabular-nums text-ink" data-sheet-figure={k}>{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {/* The row's sentence only where the list below does not already
+              say it: the asset row's word on what its balance sheet holds, the
+              trading range, or a row with no list. */}
+          {opened.detail && (!opened.assumptions?.length || opened.variant === 'asset') ? (
+            <p className={`${BODY} text-read mt-3`}>{opened.detail}</p>
+          ) : null}
+          {opened.assumptions?.length ? (
+            <div className="mt-4 border-t border-line pt-3">
+              <div className={`${EYEBROW} text-quiet mb-1.5`}>What it rests on</div>
+              <dl>
+                {opened.assumptions.map((a) => (
+                  <div key={a.label} className="flex items-baseline justify-between gap-4 py-1" data-sheet-assumption>
+                    <dt className={`${UI} text-muted shrink-0`}>{a.label}</dt>
+                    <dd className={`${UI} text-read text-right min-w-0 break-words tabular-nums`}>
+                      {typeof a.value === 'number' ? exact(a.value) : a.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ) : null}
+          <p className={`${UI} text-quiet mt-4 border-t border-line pt-3`}>
+            The market price, {fmt(marketPrice)}, sits {whereIsPrice(opened)} this range.
+          </p>
+        </SidePanel>
+      ) : null}
     </section>
+  );
+};
+
+/**
+ * THE SAME ROWS AS A TABLE (rule 10, job B7). Every figure the chart draws,
+ * in words and numbers, so nothing depends on colour or on reading a position
+ * off an axis: each approach, its low, its point and its high, the refused
+ * approaches with their reasons, and the market price the rows are read
+ * against. The figures come from the chart's own formatting, so the two views
+ * cannot print a row differently.
+ */
+const FieldTable: React.FC<{
+  rows: FieldBand[];
+  refused: { variant: string; label: string; reason: string }[];
+  marketPrice: number;
+  fmt: (v: number) => string;
+  rangeText: (row: FieldBand) => string;
+  hasPointOf: (row: FieldBand) => boolean;
+  isPointRow: (row: FieldBand) => boolean;
+  rowData: (row: FieldBand) => Record<string, string>;
+  onOpen: (row: FieldBand) => void;
+  openOnKey: (row: FieldBand) => (e: React.KeyboardEvent) => void;
+}> = ({ rows, refused, marketPrice, fmt, rangeText, hasPointOf, isPointRow, rowData, onOpen, openOnKey }) => {
+  const cell = 'py-2.5 pl-3 text-right font-figure text-[13px] tabular-nums align-top';
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse" data-field-table>
+        <thead>
+          <tr className="border-b border-line">
+            <th scope="col" className={`${EYEBROW} text-quiet text-left py-2 pr-3`}>Approach</th>
+            <th scope="col" className={`${EYEBROW} text-quiet text-right py-2 pl-3`}>Low</th>
+            <th scope="col" className={`${EYEBROW} text-quiet text-right py-2 pl-3`}>Point</th>
+            <th scope="col" className={`${EYEBROW} text-quiet text-right py-2 pl-3`}>High</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const one = isPointRow(row) && hasPointOf(row);
+            return (
+              <tr
+                key={row.label}
+                tabIndex={0}
+                aria-label={`${row.label}, ${rangeText(row)}. Show what it rests on`}
+                data-table-row
+                {...rowData(row)}
+                onClick={() => onOpen(row)}
+                onKeyDown={openOnKey(row)}
+                className="border-b border-line cursor-pointer transition-colors hover:bg-panel focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
+              >
+                <th scope="row" className="py-2.5 pr-3 text-left align-top font-normal">
+                  <div className={`${UI} text-ink`}>{row.label}</div>
+                  {row.detail ? <div className={`${UI} text-quiet mt-0.5`}>{row.detail}</div> : null}
+                </th>
+                <td className={`${cell} text-read`}>{one ? '' : fmt(row.low)}</td>
+                {/* The trading range's "point" is the market price, which has
+                    its own row below; the chart draws no point for it either. */}
+                <td className={`${cell} text-ink`}>
+                  {hasPointOf(row) && row.variant !== 'reference' ? fmt(row.point as number) : '—'}
+                </td>
+                <td className={`${cell} text-read`}>{one ? '' : fmt(row.high)}</td>
+              </tr>
+            );
+          })}
+          {refused.map((r) => (
+            <tr key={r.variant} className="border-b border-line" data-table-refused={r.variant} data-label={r.label}>
+              <th scope="row" className="py-2.5 pr-3 text-left align-top font-normal">
+                <div className={`${UI} text-muted`}>{r.label}</div>
+                <div className={`${UI} text-quiet mt-0.5`}>{r.reason}</div>
+              </th>
+              <td colSpan={3} className={`${cell} text-quiet`}>not available</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr data-table-price={String(marketPrice)}>
+            <th scope="row" className={`${UI} text-ink text-left py-2.5 pr-3 font-normal`}>Market price</th>
+            <td colSpan={3} className={`${cell} text-ink`}>{fmt(marketPrice)}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
   );
 };
 

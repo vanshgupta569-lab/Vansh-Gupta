@@ -22,7 +22,7 @@
 // from `src/design/tokens.ts`. `npm run verify` fails a component that
 // declares a palette hex of its own, which is how the last one drifted.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
 // ---------------------------------------------------------------------------
@@ -408,3 +408,86 @@ export const RefStrip: React.FC<{ items: [string, React.ReactNode][] }> = ({ ite
     ))}
   </dl>
 );
+
+export interface SidePanelProps {
+  /** What the panel is, for a screen reader: "Evidence for this figure". */
+  ariaLabel: string;
+  /** The small label above the title. */
+  eyebrow: string;
+  title: React.ReactNode;
+  /** The close button's own words: "Close the evidence". */
+  closeLabel: string;
+  onClose: () => void;
+  /** Data attributes for the panel itself, so a check can find it. */
+  data?: Record<string, string | boolean>;
+  children: React.ReactNode;
+}
+
+/**
+ * A SIDE PANEL ON A DESKTOP, A BOTTOM SHEET ON A PHONE (`VISUAL_SYSTEM` §6,
+ * "Sheet open"). One shell for every panel that opens over a screen — the
+ * evidence behind a figure, the assumptions behind a valuation row — so they
+ * open, close and read the same way. Esc closes it, the scrim closes it, and
+ * focus starts on the close button so a keyboard reader is inside it.
+ */
+export const SidePanel: React.FC<SidePanelProps> = ({
+  ariaLabel,
+  eyebrow,
+  title,
+  closeLabel,
+  onClose,
+  data,
+  children,
+}) => {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // The latest handler, read when a key arrives, so a parent that passes a new
+  // function on every render does not pull focus back to the close button.
+  const closeNow = useRef(onClose);
+  closeNow.current = onClose;
+  useEffect(() => {
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeNow.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const dataAttrs = Object.fromEntries(
+    Object.entries(data ?? {}).map(([k, v]) => [`data-${k}`, v === true ? '' : v])
+  );
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-40 bg-page/70 backdrop-blur-[2px]"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label={ariaLabel}
+        {...dataAttrs}
+        className="fixed inset-x-0 bottom-0 z-50 max-h-[72vh] overflow-y-auto border-t border-line bg-panel px-5 py-5 sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[26rem] sm:border-l sm:border-t-0 sm:px-6 sm:py-6"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <div className={`${EYEBROW} text-quiet`}>{eyebrow}</div>
+            <h2 className="font-display text-[var(--m-size-section)] font-semibold tracking-[-0.012em] text-ink mt-0.5">
+              {title}
+            </h2>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            aria-label={closeLabel}
+            className="shrink-0 border border-line p-1.5 text-muted hover:text-ink hover:border-quiet/60 transition-colors cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+        {children}
+      </aside>
+    </>
+  );
+};

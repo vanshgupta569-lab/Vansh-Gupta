@@ -579,12 +579,25 @@ export function buildModelFor(source: any, drivers?: ValuationDrivers): any {
 //
 // Nothing here is a confidence interval and none of it is a forecast of the
 // share price. Each bar is a value the model produces under stated inputs.
+/**
+ * ONE THING A ROW RESTS ON, as the sheet behind a tapped row lists it
+ * (`VALUATION_SIDE_BY_SIDE_SPEC` rule 10, job B7). A number is a value per
+ * share and the screen formats it in the company's currency; a string is
+ * already worded.
+ */
+export interface BandAssumption {
+  label: string;
+  value: string | number;
+}
+
 export interface ValuationBand {
   label: string;
   low: number;
   high: number;
   point: number;
   detail: string;
+  /** What the row's range was flexed on and what was held. */
+  assumptions?: BandAssumption[];
 }
 
 /** Why the income approach has no bands, in the engine's own words. */
@@ -686,6 +699,11 @@ export function valuationBandsFor(
         detail: `terminal growth ${(growthPct - step).toFixed(1)}% to ${(
           growthPct + step
         ).toFixed(1)}%`,
+        assumptions: [
+          { label: 'Growth after the forecast, moved', value: `${(growthPct - step).toFixed(1)}% to ${(growthPct + step).toFixed(1)}%` },
+          { label: 'Growth at the point', value: `${growthPct.toFixed(1)}%` },
+          { label: 'Discount rate, held', value: `${(D.wacc * 100).toFixed(1)}%` },
+        ],
       });
     }
 
@@ -693,6 +711,10 @@ export function valuationBandsFor(
     if (multipleValues.length) {
       const multiple = d.dcf.exitEbitdaMultiple ?? 0;
       const step = d.dcf.sensitivity.multipleSteps.slice(-1)[0] ?? 1;
+      const whereFrom =
+        source.meta?.source === 'analyst model' || !source.provenance?.exitMultiple
+          ? 'taken from the market'
+          : 'an assumption, not read off this company\'s market';
       bands.push({
         // THE METHOD'S ONE NAME (TEARSHEET_SPEC D4). This read `EV / EBITDA
         // exit`, and a bare `exit` is on the banned list: `exit` is a
@@ -712,9 +734,13 @@ export function valuationBandsFor(
         // is a multiple — but where the multiple came from is now stated.
         detail: `exit multiple ${(multiple - step).toFixed(1)}x to ${(
           multiple + step
-        ).toFixed(1)}x, ${source.meta?.source === 'analyst model' || !source.provenance?.exitMultiple
-          ? 'taken from the market'
-          : 'an assumption, not read off this company\'s market'}`,
+        ).toFixed(1)}x, ${whereFrom}`,
+        assumptions: [
+          { label: 'Exit multiple, moved', value: `${(multiple - step).toFixed(1)}\u00D7 to ${(multiple + step).toFixed(1)}\u00D7` },
+          { label: 'Multiple at the point', value: `${multiple.toFixed(1)}\u00D7` },
+          { label: 'Where the multiple came from', value: whereFrom },
+          { label: 'Discount rate, held', value: `${(D.wacc * 100).toFixed(1)}%` },
+        ],
       });
     }
 

@@ -10,10 +10,10 @@ error on the website, or work that loses data by waiting, may jump the queue.
 4. Global screener — done
 5. Valuation completion (A hooks, B side by side, C bridge, D base rates) —
    D3–D6 done 22 December 2026; B6 (the Valuation summary sheet in the
-   workbook, approved 4 November) done 23 December 2026. **Still open:** B7
-   (the phone layout and table view of the valuation range). **← NEXT**, then
-   step 6, as Nihar asked on 22 December.
-6. One- and two-page tearsheets (`docs/TEARSHEET_SPEC.md`,
+   workbook, approved 4 November) and B7 (the phone layout and table view of
+   the valuation range) done 23 December 2026. The football field's visual
+   restyle is `docs/VISUAL_BUILD_PLAN.md` job 9.22, in step 9.
+6. **← NEXT.** One- and two-page tearsheets (`docs/TEARSHEET_SPEC.md`,
    `docs/TEARSHEET_REFERENCES.md`, `docs/TEARSHEET_SMALL_PRINT.md`)
 7. Accounts and server database (Supabase Mumbai, email link plus a 6-digit
    code; `docs/ACCOUNTS_PLAN.md`)

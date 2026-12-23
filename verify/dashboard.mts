@@ -2666,6 +2666,137 @@ function reportContrast() {
  * sentences are set in — never red or green for a rate above or below anything
  * (BASE_RATE_SPEC rule 15).
  */
+/**
+ * THE VALUATION RANGE AS A TABLE, AND ON A PHONE (`VALUATION_SIDE_BY_SIDE_SPEC`
+ * rule 10, build step 5 job B7).
+ *
+ * The table must hold the same rows as the chart, with the same figures, so
+ * nothing on the chart depends on colour or on reading a position off an axis.
+ * Both are read as PRINTED TEXT — the chart's range beside each label and the
+ * table's cells — not from the data attributes the two share, because a
+ * comparison of one function's output with itself would pass with the table
+ * printing anything.
+ *
+ * On a phone: each label above its bar, the bar the row's full width, rows at
+ * least 24px tall, one price line; and a tapped row opens a bottom sheet with
+ * what it rests on, which Esc closes.
+ */
+async function checkValuationRangeViews(page: Page) {
+  console.log('\n=== the valuation range: the table view, and the chart on a phone ===');
+  const field = page.locator('#football').first();
+  if (!(await field.count())) {
+    fail('the valuation range', 'the chart on the valuation screen', 'no #football section');
+    return;
+  }
+  await field.scrollIntoViewIfNeeded();
+  const readChart = () =>
+    page.evaluate(`(() => [...document.querySelectorAll('#football [data-field-row]')].map((r) => {
+      const spans = r.querySelectorAll('[data-field-label] > span');
+      const detail = (r.textContent || '').match(/base case ([^·\\s]+)/);
+      return { label: (spans[0] && spans[0].textContent || '').trim(), range: (spans[1] && spans[1].textContent || '').trim(), base: detail ? detail[1] : null };
+    }))()`) as Promise<{ label: string; range: string; base: string | null }[]>;
+  const chart = await readChart();
+  const chartRefused: string[] = await page.evaluate(`[...document.querySelectorAll('#football [data-field-refused]')].map((r) => r.getAttribute('data-label'))`);
+  const chartPrice: string = await page.evaluate(`((document.querySelector('#football [data-price-label]') || {}).textContent || '').replace(/^market price /, '').trim()`);
+  const priceLines = await page.locator('#football [data-price-line]').count();
+  if (!chart.length) {
+    fail('the valuation range', 'rows on the chart', 'none');
+    return;
+  }
+  if (priceLines === 1) ok('the chart draws one price line');
+  else fail('the chart', 'one price line', `${priceLines}`);
+
+  // ---- THE TABLE --------------------------------------------------------
+  const toggle = page.locator('#football [data-field-view]').first();
+  if ((await toggle.textContent())?.trim() !== 'View as table') {
+    fail('the view toggle', '"View as table"', JSON.stringify(await toggle.textContent()));
+  }
+  await toggle.click();
+  const table = page.locator('#football [data-field-table]').first();
+  if (!(await table.waitFor({ timeout: 5000 }).then(() => true).catch(() => false))) {
+    fail('View as table', 'a table', 'nothing');
+    return;
+  }
+  const rows: { label: string; low: string; point: string; high: string }[] = await page.evaluate(`[...document.querySelectorAll('#football [data-table-row]')].map((r) => {
+    const c = r.querySelectorAll('td');
+    return { label: (r.querySelector('th div') || {}).textContent.trim(), low: c[0].textContent.trim(), point: c[1].textContent.trim(), high: c[2].textContent.trim() };
+  })`);
+  const tableRefused: string[] = await page.evaluate(`[...document.querySelectorAll('#football [data-table-refused]')].map((r) => (r.querySelector('th div') || {}).textContent.trim())`);
+  const tablePrice: string = await page.evaluate(`((document.querySelector('#football [data-table-price] td') || {}).textContent || '').trim()`);
+
+  const problems: string[] = [];
+  if (rows.length !== chart.length) problems.push(`${chart.length} rows on the chart, ${rows.length} in the table`);
+  chart.forEach((c, i) => {
+    const t = rows[i];
+    if (!t) return;
+    if (t.label !== c.label) problems.push(`row ${i + 1} is "${c.label}" on the chart and "${t.label}" in the table`);
+    // One figure is printed as one figure in both; a range as its two ends.
+    const range = t.low || t.high ? `${t.low} – ${t.high}` : t.point;
+    if (range !== c.range) problems.push(`${c.label}: the chart prints ${c.range}, the table ${range}`);
+    if (c.base && t.point !== c.base) problems.push(`${c.label}: base case ${c.base} on the chart, point ${t.point} in the table`);
+  });
+  if (tableRefused.join('|') !== chartRefused.join('|')) {
+    problems.push(`refused on the chart: ${chartRefused.join(', ') || 'none'}; in the table: ${tableRefused.join(', ') || 'none'}`);
+  }
+  if (!chartPrice || tablePrice !== chartPrice) problems.push(`market price ${chartPrice} on the chart, ${tablePrice} in the table`);
+  if (problems.length) fail('the table view', 'the chart\u2019s rows and figures', problems.slice(0, 4).join('; '));
+  else ok(`the table holds the chart's ${chart.length} rows, ${chartRefused.length} refused approach${chartRefused.length === 1 ? '' : 'es'} and the market price, figure for figure`);
+  await toggle.click();
+  await page.locator('#football [data-field-row]').first().waitFor({ timeout: 5000 }).catch(() => {});
+
+  // ---- ON A PHONE -------------------------------------------------------
+  const was = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(400);
+  await field.scrollIntoViewIfNeeded();
+  const geo: any[] = await page.evaluate(`[...document.querySelectorAll('#football [data-field-row]')].map((r) => {
+    const box = r.getBoundingClientRect();
+    const lab = r.querySelector('[data-field-label]').getBoundingClientRect();
+    const bar = r.querySelector('[data-field-bar]').getBoundingClientRect();
+    return { label: r.getAttribute('data-label'), h: box.height, w: box.width, labelBottom: lab.bottom, barTop: bar.top, barW: bar.width };
+  })`);
+  const phone: string[] = [];
+  for (const g of geo) {
+    if (g.labelBottom > g.barTop + 0.5) phone.push(`${g.label}: the label is not above its bar`);
+    if (g.barW < g.w * 0.9) phone.push(`${g.label}: the bar is ${Math.round(g.barW)}px of a ${Math.round(g.w)}px row`);
+    if (g.h < 24) phone.push(`${g.label}: the row is ${g.h.toFixed(0)}px tall`);
+  }
+  const phoneLines = await page.locator('#football [data-price-line]').count();
+  if (phoneLines !== 1) phone.push(`${phoneLines} price lines`);
+  if (phone.length) fail('the valuation range at 390px', 'labels above full-width bars, rows of 24px or more, one price line', phone.slice(0, 4).join('; '));
+  else ok(`at 390px, ${geo.length} rows each put the label above a full-width bar, the shortest ${Math.min(...geo.map((g) => g.h)).toFixed(0)}px tall, under one price line`);
+
+  // A tapped row opens a bottom sheet with what it rests on.
+  const first = page.locator('#football [data-field-row]').first();
+  const label = await first.getAttribute('data-label');
+  await first.click();
+  const sheet = page.locator('[data-field-sheet]').first();
+  if (!(await sheet.waitFor({ timeout: 5000 }).then(() => true).catch(() => false))) {
+    fail('tapping a row at 390px', 'a sheet of its assumptions', 'nothing opened');
+  } else {
+    const s: any = await page.evaluate(`(() => {
+      const el = document.querySelector('[data-field-sheet]');
+      const b = el.getBoundingClientRect();
+      return { title: (el.querySelector('h2') || {}).textContent, bottom: b.bottom, width: b.width, vh: innerHeight, vw: innerWidth,
+        assumptions: el.querySelectorAll('[data-sheet-assumption]').length, figures: el.querySelectorAll('[data-sheet-figure]').length };
+    })()`);
+    const bad: string[] = [];
+    if (s.title !== label) bad.push(`titled "${s.title}" for the row "${label}"`);
+    if (Math.abs(s.bottom - s.vh) > 1 || Math.abs(s.width - s.vw) > 1) bad.push(`not a bottom sheet (bottom ${s.bottom} of ${s.vh}, width ${s.width} of ${s.vw})`);
+    if (!s.assumptions) bad.push('no assumptions listed');
+    if (s.figures < 2) bad.push(`${s.figures} figures`);
+    await page.keyboard.press('Escape');
+    const closed = await sheet.waitFor({ state: 'detached', timeout: 3000 }).then(() => true).catch(() => false);
+    if (!closed) bad.push('Esc did not close it');
+    if (bad.length) fail('the sheet behind a row', `${label}, as a bottom sheet with its assumptions`, bad.join('; '));
+    else ok(`tapping "${label}" opens a bottom sheet with ${s.assumptions} assumptions and its exact figures; Esc closes it`);
+  }
+  if (was) {
+    await page.setViewportSize(was);
+    await page.waitForTimeout(400);
+  }
+}
+
 async function checkBaseRateOnScreen(page: Page, modelData: any) {
   console.log('\n=== how often companies grew this fast, on the valuation screen ===');
   const M: any = buildModel(modelData);
@@ -6480,6 +6611,7 @@ try {
   await openFetched(page, PAPER_TICKER);
   await checkValued(page, `${PAPER_NAME}, derived`, paper.modelData, paper.currencySymbol || '$');
   await checkBaseRateOnScreen(page, paper.modelData);
+  await checkValuationRangeViews(page);
   await readContrast(page, 'the analysis screen, derived');
   // Saving and reopening, on the derived company: it came through the figures
   // screen with a line moved to another head, so there is a judgement to carry.

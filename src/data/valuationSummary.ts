@@ -31,7 +31,7 @@
 // never silently swapped in. This function takes that one price and every
 // figure it returns is struck at it.
 import type { ValuationDrivers } from '../types';
-import { valuationBandsWithRefusal } from './companies';
+import { valuationBandsWithRefusal, type BandAssumption } from './companies';
 import { terminalSpread } from './terminalSpread';
 import { MEASURE_SHORT_NAMES } from './assetApproach';
 
@@ -43,6 +43,8 @@ export interface ValuationBandOut {
   high: number;
   point: number | null;
   detail?: string;
+  /** What the range was flexed on and what was held (job B7). */
+  assumptions?: BandAssumption[];
 }
 
 export interface FieldBandOut extends ValuationBandOut {
@@ -211,6 +213,16 @@ export function valuationSummary(
       detail:
         market.detail ||
         `${used} peer multiple${used === 1 ? '' : 's'} on reported figures`,
+      // Each multiple the range was struck on: the peers' spread, its median,
+      // how many peers carry it, and the company figure it is applied to.
+      assumptions: (market.usable || []).map((m: any) => ({
+        label: m.label,
+        value:
+          (isNum(m.spreadLow) && isNum(m.spreadHigh) && m.spreadLow !== m.spreadHigh
+            ? `${m.spreadLow}\u2013${m.spreadHigh}\u00D7${m.spreadBasis === 'min-max' ? ' (min to max)' : ''}, median ${m.median}\u00D7`
+            : `${m.median}\u00D7`) +
+          `, ${m.spreadPeers} peer${m.spreadPeers === 1 ? '' : 's'}, on ${m.metricLabel}`,
+      })),
       variant: 'market',
     });
   }
@@ -255,6 +267,8 @@ export function valuationSummary(
           `${inRange.length} balance sheet measure${
             inRange.length === 1 ? '' : 's'
           }, shown as a floor rather than a valuation`,
+      // Each measure inside the range, at its own value per share.
+      assumptions: inRange.map((m: any) => ({ label: m.label, value: m.perShare as number })),
       variant: 'asset',
     });
   }

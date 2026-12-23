@@ -1574,6 +1574,15 @@ package. On a clean checkout:
 npx playwright install chromium
 ```
 
+**The valuation range as a table, and on a phone** (build step 5 job B7,
+`VALUATION_SIDE_BY_SIDE_SPEC` rule 10). `View as table` must hold the chart's
+rows, figure for figure, the same refused approaches and the same market price,
+all read as printed text in each view rather than from the data attributes the
+two share. At 390px each label sits above a full-width bar, every row is at
+least 24px tall and there is one price line; tapping a row opens a bottom sheet
+with its assumptions and exact figures, and Esc closes it. Dropping one row from
+the table fails it.
+
 Nothing leaves the machine: every call the site makes to `/api/*` is answered
 from the fixture, which is why this needs no payloads and no API keys. When it
 fails it writes the screen it stopped on to `verify/out/dashboard-failure.png`
